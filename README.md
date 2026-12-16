@@ -60,7 +60,7 @@ This repository serves as a space to document, develop and preserve the project.
 
 ## © Copyright & Intellectual Property
 
-Copyright © 2026 [Your Name]. All Rights Reserved.
+Copyright © 2026 Kōla. All Rights Reserved.
 
 You are welcome to explore this project, learn from its concepts and take inspiration from its ideas.
 
