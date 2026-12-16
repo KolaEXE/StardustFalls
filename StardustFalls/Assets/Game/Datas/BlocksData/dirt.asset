@@ -16,4 +16,4 @@ MonoBehaviour:
   top: {fileID: 2800000, guid: 0af39cc56f578164c82b540b1d90ba33, type: 3}
   side: {fileID: 2800000, guid: 0af39cc56f578164c82b540b1d90ba33, type: 3}
   bottom: {fileID: 2800000, guid: 0af39cc56f578164c82b540b1d90ba33, type: 3}
-  placeholderColor: {r: 0.2924528, g: 0.18347275, b: 0.18347275, a: 1}
+  placeholderColor: {r: 0.1981132, g: 0.1485849, b: 0.1485849, a: 1}
