@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 0af39cc56f578164c82b540b1d90ba33
+guid: db0beba64910e6743a20c0d675994fa5
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -73,7 +73,7 @@ TextureImporter:
     buildTarget: DefaultTexturePlatform
     maxTextureSize: 2048
     resizeAlgorithm: 0
-    textureFormat: 4
+    textureFormat: -1
     textureCompression: 0
     compressionQuality: 50
     crunchedCompression: 0

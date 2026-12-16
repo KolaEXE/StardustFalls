@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: dirt
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Voxels.BlockData
   id: 2
-  top: {fileID: 2800000, guid: 0af39cc56f578164c82b540b1d90ba33, type: 3}
-  side: {fileID: 2800000, guid: 0af39cc56f578164c82b540b1d90ba33, type: 3}
-  bottom: {fileID: 2800000, guid: 0af39cc56f578164c82b540b1d90ba33, type: 3}
+  top: {fileID: 2800000, guid: db0beba64910e6743a20c0d675994fa5, type: 3}
+  side: {fileID: 2800000, guid: db0beba64910e6743a20c0d675994fa5, type: 3}
+  bottom: {fileID: 2800000, guid: db0beba64910e6743a20c0d675994fa5, type: 3}
   placeholderColor: {r: 0.1981132, g: 0.1485849, b: 0.1485849, a: 1}
