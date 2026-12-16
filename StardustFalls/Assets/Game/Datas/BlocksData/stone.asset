@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1def772e85ab5e241b3b7c66dd735d27, type: 3}
   m_Name: stone
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Voxels.BlockData
-  id: 1
+  id: 3
   top: {fileID: 0}
   side: {fileID: 0}
   bottom: {fileID: 0}
-  placeholderColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  placeholderColor: {r: 0.3490566, g: 0.3490566, b: 0.3490566, a: 1}

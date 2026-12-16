@@ -682,6 +682,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Voxels.VoxelWorldBehaviour
   sizeInChunks: {x: 2, y: 2, z: 2}
   groundHeight: 16
+  database: {fileID: 11400000, guid: 935bdd92e5a9176488b286c65b3dd2b7, type: 2}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

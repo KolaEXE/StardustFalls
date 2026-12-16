@@ -12,5 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bc09aa18a4744674899a7425b3d32c0a, type: 3}
   m_Name: _BlockDatabase
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Voxels.BlockDatabase
-  shader: {fileID: 0}
-  blocks: []
+  shader: {fileID: 4800000, guid: 17ea58155b1f01a43b10f233f5f1488a, type: 3}
+  blocks:
+  - {fileID: 11400000, guid: 26ab3794fdf5c3843995d92eb1d5144c, type: 2}
+  - {fileID: 11400000, guid: 525496d436575ea49b7adcbc22d06571, type: 2}
+  - {fileID: 11400000, guid: 5b58aa4fcafb0b24cbb856d4ffcf6140, type: 2}
