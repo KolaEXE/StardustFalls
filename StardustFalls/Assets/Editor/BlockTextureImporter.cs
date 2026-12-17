@@ -8,7 +8,7 @@ namespace StardustFalls.EditorTools
     {
         private void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith("Assets/StardustFalls/Art/Blocks/")) return;
+            if (!assetPath.StartsWith("Assets/Game/Art/Textures/Blocks/")) return;
 
             var importer = (TextureImporter)assetImporter;
             importer.textureType = TextureImporterType.Default;

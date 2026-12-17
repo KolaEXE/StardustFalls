@@ -75,23 +75,18 @@ namespace StardustFalls.Player
             velocity.y = verticalSpeed;
             // La marche automatique n'est active que devant une marche,
             // sinon le joueur ne passe pas dans une ouverture de 2 m.
-            controller.stepOffset = StepAhead(move) ? StepHeight : 0f;
+            controller.stepOffset = LowCeiling(move) ? 0f : StepHeight;
             controller.Move(velocity * Time.deltaTime);
 
             if (transform.position.y < -10f) Respawn();
         }
 
-        // Y a-t-il un obstacle à hauteur de pieds dans la direction voulue ?
-        private bool StepAhead(Vector3 move)
+        private bool LowCeiling(Vector3 move)
         {
-            if (!controller.isGrounded || move.sqrMagnitude < 0.01f) return false;
-
-            Vector3 direction = move.normalized;
-            Vector3 center = transform.position + direction * (controller.radius + 0.1f)
-                             + Vector3.up * 0.3f;
-
-            return Physics.CheckBox(center, new Vector3(0.25f, 0.22f, 0.15f),
-                Quaternion.LookRotation(direction), ~(1 << 2), QueryTriggerInteraction.Ignore);
+            Vector3 dir = move.sqrMagnitude > 0.01f ? move.normalized : transform.forward;
+            Vector3 center = transform.position + dir * 0.15f + Vector3.up * 2.15f;
+            return Physics.CheckBox(center, new Vector3(0.28f, 0.25f, 0.5f),
+                Quaternion.LookRotation(dir), ~(1 << 2), QueryTriggerInteraction.Ignore);
         }
 
         private void Respawn()
