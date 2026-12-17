@@ -34,6 +34,12 @@ namespace StardustFalls.Voxels
             dirty.Clear();
         }
 
+        /// <summary>À appeler après un chargement (SetRaw ne prévient pas les vues).</summary>
+        public void RebuildAll()
+        {
+            foreach (Vector3Int coord in views.Keys) dirty.Add(coord);
+        }
+
         private void Generate()
         {
             Vector3Int size = World.SizeInCells;
