@@ -6,8 +6,8 @@ namespace StardustFalls.Voxels
     /// <summary>À placer sur un GameObject vide, en (0,0,0).</summary>
     public sealed class VoxelWorldBehaviour : MonoBehaviour
     {
-        [SerializeField] private Vector3Int sizeInChunks = new(2, 2, 2); // 32 x 16 x 32 m
-        [SerializeField] private int groundHeight = 16;                  // en cellules (8 m)
+        [SerializeField] private Vector3Int sizeInChunks = new(2, 1, 2); // 32 x 16 x 32 m
+        [SerializeField] private int groundHeight = 8;                   // en mètres
 
         [SerializeField] private BlockDatabase database;
 
@@ -41,15 +41,20 @@ namespace StardustFalls.Voxels
                 for (int y = 0; y < groundHeight; y++)
                 {
                     ushort id = y == groundHeight - 1 ? BlockId.Grass
-                              : y >= groundHeight - 4 ? BlockId.Dirt
+                              : y >= groundHeight - 3 ? BlockId.Dirt
                               : BlockId.Stone;
-                    World.SetRaw(new Vector3Int(x, y, z), id);
+                    World.SetRaw(new Vector3Int(x, y, z), new Voxel { blockA = id });
                 }
 
-                // Petit escalier de test pour voir les demi-blocs.
-                if (x >= 20 && x < 28 && z >= 20 && z < 26)
-                    for (int y = groundHeight; y <= groundHeight + (x - 20); y++)
-                        World.SetRaw(new Vector3Int(x, y, z), BlockId.Stone);
+                // Escalier de test : une demi-marche de plus à chaque colonne.
+                if (x < 20 || x >= 28 || z < 20 || z >= 26) continue;
+
+                int halves = x - 19;
+                for (int i = 0; i < halves / 2; i++)
+                    World.SetRaw(new Vector3Int(x, groundHeight + i, z), new Voxel { blockA = BlockId.Stone });
+                if (halves % 2 == 1)
+                    World.SetRaw(new Vector3Int(x, groundHeight + halves / 2, z),
+                                 new Voxel { blockA = BlockId.Stone, shape = CellShape.SplitY });
             }
         }
 
@@ -62,7 +67,7 @@ namespace StardustFalls.Voxels
                 var coord = new Vector3Int(x, y, z);
                 var go = new GameObject($"Chunk {x},{y},{z}");
                 go.transform.SetParent(transform, false);
-                go.transform.localPosition = Vector3.Scale(coord * Chunk.Size, VoxelWorld.CellSize);
+                go.transform.localPosition = coord * Chunk.Size;
 
                 var view = go.AddComponent<ChunkView>();
                 view.Init(World, database, coord, material);

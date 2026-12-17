@@ -7,21 +7,22 @@ namespace StardustFalls.Voxels
     public readonly struct EditRequest
     {
         public readonly Vector3Int Cell;
-        public readonly ushort BlockId;
+        public readonly ushort BlockId; // Air = casser
+        public readonly CellShape Shape;
+        public readonly byte Part;
 
-        public EditRequest(Vector3Int cell, ushort blockId)
+        public EditRequest(Vector3Int cell, ushort blockId, CellShape shape = CellShape.Full, int part = 0)
         {
             Cell = cell;
             BlockId = blockId;
+            Shape = shape;
+            Part = (byte)part;
         }
     }
 
     /// <summary>La parcelle modifiable (données pures, sans MonoBehaviour).</summary>
     public sealed class VoxelWorld
     {
-        /// <summary>Une dalle : 1 m de large, 0,5 m de haut.</summary>
-        public static readonly Vector3 CellSize = new(1f, 0.5f, 1f);
-
         public Vector3Int SizeInChunks { get; }
         public Vector3Int SizeInCells => SizeInChunks * Chunk.Size;
 
@@ -56,25 +57,51 @@ namespace StardustFalls.Voxels
                 ? ChunkAt(c).Get(c.x % Chunk.Size, c.y % Chunk.Size, c.z % Chunk.Size)
                 : default;
 
+        /// <summary>Bloc présent dans un huitième de cellule (coordonnées doublées).</summary>
+        public ushort GetOctant(Vector3Int o)
+        {
+            Voxel v = Get(new Vector3Int(o.x >> 1, o.y >> 1, o.z >> 1));
+            if (v.shape == CellShape.Full) return v.blockA;
+            return v.Part(o[(int)v.shape - 1] & 1);
+        }
+
         /// <summary>Écriture directe, réservée à la génération et au chargement.</summary>
-        public void SetRaw(Vector3Int c, ushort blockId)
+        public void SetRaw(Vector3Int c, Voxel voxel)
         {
             if (!Contains(c)) return;
-            ChunkAt(c).Set(c.x % Chunk.Size, c.y % Chunk.Size, c.z % Chunk.Size,
-                           new Voxel { blockId = blockId });
+            ChunkAt(c).Set(c.x % Chunk.Size, c.y % Chunk.Size, c.z % Chunk.Size, voxel);
         }
 
         /// <summary>La porte unique pour toute modification en jeu.</summary>
-        public bool TryApply(in EditRequest request)
+        public bool TryApply(in EditRequest r)
         {
-            if (!Contains(request.Cell)) return false;
+            if (!Contains(r.Cell) || r.Part > 1 || r.Shape > CellShape.SplitZ) return false;
+            Voxel v = Get(r.Cell);
 
-            bool placing = request.BlockId != BlockId.Air;
-            if (placing && !isKnownBlock(request.BlockId)) return false;
-            if (placing == Get(request.Cell).IsSolid) return false; // déjà occupé ou déjà vide
+            if (r.BlockId == BlockId.Air)
+            {
+                if (v.IsEmpty) return false;
+                if (v.shape == CellShape.Full) v = default;
+                else
+                {
+                    if (v.Part(r.Part) == BlockId.Air) return false;
+                    if (r.Part == 0) v.blockA = BlockId.Air; else v.blockB = BlockId.Air;
+                    if (v.IsEmpty) v = default;
+                }
+            }
+            else
+            {
+                if (!isKnownBlock(r.BlockId)) return false;
+                if (v.IsEmpty) v = new Voxel { shape = r.Shape };
+                else if (r.Shape == CellShape.Full || v.shape != r.Shape) return false;
 
-            SetRaw(request.Cell, request.BlockId);
-            CellChanged?.Invoke(request.Cell);
+                int part = r.Shape == CellShape.Full ? 0 : r.Part;
+                if (v.Part(part) != BlockId.Air) return false;
+                if (part == 0) v.blockA = r.BlockId; else v.blockB = r.BlockId;
+            }
+
+            SetRaw(r.Cell, v);
+            CellChanged?.Invoke(r.Cell);
             return true;
         }
     }

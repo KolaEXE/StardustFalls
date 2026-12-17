@@ -273,6 +273,9 @@ MonoBehaviour:
   world: {fileID: 2045971792}
   player: {fileID: 721559235}
   reach: 4
+  crosshair: {fileID: 2800000, guid: c15ca1bdc0495a84fbef30e0d0b314df, type: 3}
+  crosshairSize: 65
+  previewShader: {fileID: 4800000, guid: 9276b35b099862e4da145b4ceaa2735c, type: 3}
 --- !u!114 &330585549
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -566,7 +569,7 @@ MonoBehaviour:
   cameraTransform: {fileID: 330585546}
   walkSpeed: 4
   sprintSpeed: 7
-  jumpHeight: 2
+  jumpHeight: 1.85
   gravity: -22
 --- !u!4 &721559235
 Transform:
