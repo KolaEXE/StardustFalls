@@ -16,10 +16,12 @@ namespace StardustFalls.Voxels
         private readonly Dictionary<Vector3Int, ChunkView> views = new();
         private readonly HashSet<Vector3Int> dirty = new();
         private Material material;
+        private ChunkMesher mesher;
 
         private void Awake()
         {
             material = database.CreateMaterial();
+            mesher = new ChunkMesher(database);
             World = new VoxelWorld(sizeInChunks, database.Contains);
             Generate();
             CreateViews();
@@ -28,7 +30,7 @@ namespace StardustFalls.Voxels
 
         private void LateUpdate()
         {
-            foreach (Vector3Int coord in dirty) views[coord].Rebuild();
+            foreach (Vector3Int coord in dirty) views[coord].Rebuild(mesher);
             dirty.Clear();
         }
 
@@ -70,8 +72,8 @@ namespace StardustFalls.Voxels
                 go.transform.localPosition = coord * Chunk.Size;
 
                 var view = go.AddComponent<ChunkView>();
-                view.Init(World, database, coord, material);
-                view.Rebuild();
+                view.Init(World, coord, material);
+                view.Rebuild(mesher);
                 views.Add(coord, view);
             }
         }
@@ -95,6 +97,7 @@ namespace StardustFalls.Voxels
         private void OnDestroy()
         {
             if (World != null) World.CellChanged -= OnCellChanged;
+            mesher?.Dispose();
             if (material != null)
             {
                 Destroy(material.GetTexture("_Blocks"));
