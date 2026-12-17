@@ -205,7 +205,7 @@ MonoBehaviour:
   active: 1
   intensity:
     m_OverrideState: 1
-    m_Value: 1
+    m_Value: 1.5
   tintColor:
     m_OverrideState: 1
     m_Value: {r: 1, g: 1, b: 1, a: 1}
@@ -214,19 +214,19 @@ MonoBehaviour:
     m_Value: 1
   firstFlareIntensity:
     m_OverrideState: 1
-    m_Value: 1
+    m_Value: 2
   secondaryFlareIntensity:
     m_OverrideState: 1
     m_Value: 1
   warpedFlareIntensity:
     m_OverrideState: 1
-    m_Value: 1
+    m_Value: 2
   warpedFlareScale:
     m_OverrideState: 0
     m_Value: {x: 1, y: 1}
   samples:
     m_OverrideState: 1
-    m_Value: 1
+    m_Value: 2
   sampleDimmer:
     m_OverrideState: 0
     m_Value: 0.5
@@ -238,25 +238,25 @@ MonoBehaviour:
     m_Value: 1.25
   scale:
     m_OverrideState: 1
-    m_Value: 1.5
+    m_Value: 1
   streaksIntensity:
     m_OverrideState: 0
-    m_Value: 0
+    m_Value: 0.1
   streaksLength:
     m_OverrideState: 0
-    m_Value: 0.5
+    m_Value: 0.1
   streaksOrientation:
     m_OverrideState: 0
     m_Value: 0
   streaksThreshold:
     m_OverrideState: 0
-    m_Value: 0.25
+    m_Value: 1
   resolution:
     m_OverrideState: 0
     m_Value: 4
   chromaticAberrationIntensity:
     m_OverrideState: 1
-    m_Value: 0.75
+    m_Value: 1
 --- !u!114 &2622892602709116400
 MonoBehaviour:
   m_ObjectHideFlags: 3

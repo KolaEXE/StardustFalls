@@ -1,6 +1,6 @@
 namespace StardustFalls.Voxels
 {
-    /// <summary>Données d'un chunk de 16x16x16 cellules. Aucun GameObject ici.</summary>
+    /// <summary>Données d'un chunk de 16x16x16 cellules.</summary>
     public sealed class Chunk
     {
         public const int Size = 16;
