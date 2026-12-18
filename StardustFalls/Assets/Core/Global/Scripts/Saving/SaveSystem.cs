@@ -21,6 +21,8 @@ namespace StardustFalls.Saving
         private int choice;
         private string message = "";
 
+        public bool ReadOnly { get; set; }
+
         private void Start()
         {
             storage = new WorldStorage(worldName);
@@ -69,7 +71,7 @@ namespace StardustFalls.Saving
         private bool Save()
         {
             timer = 0f;
-            if (!loaded) return false;
+            if (!loaded || ReadOnly) return false;
             try
             {
                 storage.Write(WorldSerializer.Serialize(world.World));

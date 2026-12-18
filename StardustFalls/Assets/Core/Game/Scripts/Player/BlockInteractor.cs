@@ -1,6 +1,7 @@
 using StardustFalls.Voxels;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using StardustFalls.Networking;
 
 namespace StardustFalls.Player
 {
@@ -16,6 +17,9 @@ namespace StardustFalls.Player
         [SerializeField] private Shader previewShader; // BlockPreview.shader
 
         [SerializeField] private PauseMenu pause;
+
+        [SerializeField] private WorldNetwork worldNet;
+        public void SetPlayer(Transform t) => player = t;
 
         private Camera cam;
         private ushort selected = BlockId.Dirt;
@@ -59,7 +63,7 @@ namespace StardustFalls.Player
 
         private void Update()
         {
-            if (pause.IsPaused)
+            if (player == null || pause.IsPaused)
             {
                 outline.enabled = false;
                 preview.gameObject.SetActive(false);
@@ -96,11 +100,11 @@ namespace StardustFalls.Player
 
             if ((mouse?.leftButton.wasPressedThisFrame ?? false)
                 || (pad?.rightTrigger.wasPressedThisFrame ?? false))
-                world.World.TryApply(new EditRequest(target, BlockId.Air, voxel.shape, targetPart));
+                worldNet.Request(new EditRequest(target, BlockId.Air, voxel.shape, targetPart));
             else if ((mouse?.rightButton.wasPressedThisFrame ?? false)
                      || (pad?.leftTrigger.wasPressedThisFrame ?? false))
             {
-                if (canPlace) world.World.TryApply(placement);
+                if (canPlace) worldNet.Request(placement);  
             }
         }
 

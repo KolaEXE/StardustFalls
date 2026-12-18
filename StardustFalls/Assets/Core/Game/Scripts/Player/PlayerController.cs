@@ -12,8 +12,9 @@ namespace StardustFalls.Player
         [SerializeField] private float sprintSpeed = 7f;
         [SerializeField] private float jumpHeight = 1.15f;
         [SerializeField] private float gravity = -22f;
-        
+
         [SerializeField] private PauseMenu pause;
+        public void Bind(Transform cam, PauseMenu pauseMenu) { cameraTransform = cam; pause = pauseMenu; }
 
         private const float StepHeight = 0.55f; // une dalle
 
@@ -36,6 +37,8 @@ namespace StardustFalls.Player
 
         private void Update()
         {
+            if (cameraTransform == null || pause == null) return;
+            
             Vector2 input = Vector2.zero;
             bool sprint = false, jump = false;
 

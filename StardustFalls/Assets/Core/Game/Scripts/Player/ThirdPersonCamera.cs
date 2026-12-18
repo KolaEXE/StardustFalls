@@ -16,10 +16,13 @@ namespace StardustFalls.Player
 
         private float yaw, pitch = 20f, smoothedY, velocityY;
 
-        private void Start() => smoothedY = target.position.y;
+        public void SetTarget(Transform t) { target = t; smoothedY = t.position.y; }
+        private void Start() { if (target != null) smoothedY = target.position.y; }
 
         private void LateUpdate()
         {
+            if (target == null) return;
+
             Vector2 look = Vector2.zero;
             if (!pause.IsPaused)
             {
