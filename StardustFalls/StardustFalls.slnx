@@ -9,6 +9,7 @@
   <Project Path="Unity.RenderPipelines.Core.Runtime.csproj" />
   <Project Path="Unity.RenderPipelines.Core.Editor.csproj" />
   <Project Path="Unity.Pipeline.IlInterpreter.csproj" />
+  <Project Path="FishNet.Runtime.csproj" />
   <Project Path="Unity.RenderPipelines.Universal.2D.Runtime.csproj" />
   <Project Path="UnityEngine.UI.csproj" />
   <Project Path="Unity.RenderPipelines.Universal.Runtime.csproj" />
@@ -16,6 +17,7 @@
   <Project Path="Unity.RenderPipelines.Universal.Editor.csproj" />
   <Project Path="Unity.PerformanceTesting.Editor.csproj" />
   <Project Path="UnityEngine.TestRunner.csproj" />
+  <Project Path="FishNet.Codegen.Cecil.csproj" />
   <Project Path="Unity.AppUI.Redux.csproj" />
   <Project Path="Unity.InferenceEngine.Editor.Visualizer.csproj" />
   <Project Path="Unity.Pipeline.Editor.csproj" />
@@ -25,6 +27,7 @@
   <Project Path="Unity.InferenceEngine.Tokenization.csproj" />
   <Project Path="UnityEditor.TestRunner.csproj" />
   <Project Path="Unity.UnifiedRayTracing.Runtime.csproj" />
+  <Project Path="GameKit.Dependencies.csproj" />
   <Project Path="Unity.InferenceEngine.Editor.csproj" />
   <Project Path="Unity.PerformanceTesting.csproj" />
   <Project Path="Unity.InputSystem.ForUI.csproj" />
@@ -38,6 +41,7 @@
   <Project Path="Unity.AppUI.TextMateLib.csproj" />
   <Project Path="Unity.PlasticSCM.Editor.Assistant.csproj" />
   <Project Path="Unity.AppUI.MVVM.csproj" />
+  <Project Path="Unity.FishNet.Codegen.csproj" />
   <Project Path="Unity.GraphAuthoring.Editor.csproj" />
   <Project Path="Unity.RenderPipelines.Core.Runtime.Shared.csproj" />
   <Project Path="Unity.AppUI.Navigation.csproj" />
@@ -80,6 +84,7 @@
   <Project Path="Unity.RenderPipelines.GPUDriven.Runtime.Player.csproj" />
   <Project Path="Unity.Pipeline.Attributes.Player.csproj" />
   <Project Path="Unity.RenderPipelines.Core.Runtime.Player.csproj" />
+  <Project Path="FishNet.Runtime.Player.csproj" />
   <Project Path="Unity.RenderPipelines.Universal.2D.Runtime.Player.csproj" />
   <Project Path="UnityEngine.UI.Player.csproj" />
   <Project Path="Unity.RenderPipelines.Universal.Runtime.Player.csproj" />
@@ -87,6 +92,7 @@
   <Project Path="Unity.InferenceEngine.Player.csproj" />
   <Project Path="Unity.InferenceEngine.Tokenization.Player.csproj" />
   <Project Path="Unity.UnifiedRayTracing.Runtime.Player.csproj" />
+  <Project Path="GameKit.Dependencies.Player.csproj" />
   <Project Path="Unity.PerformanceTesting.Player.csproj" />
   <Project Path="Unity.InputSystem.ForUI.Player.csproj" />
   <Project Path="Unity.TextMeshPro.Player.csproj" />

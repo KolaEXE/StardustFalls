@@ -15,13 +15,15 @@ namespace StardustFalls.Player
         [SerializeField] private float crosshairSize = 24f;
         [SerializeField] private Shader previewShader; // BlockPreview.shader
 
+        [SerializeField] private PauseMenu pause;
+
         private Camera cam;
         private ushort selected = BlockId.Dirt;
         private int mode; // 0 = bloc entier, 1 à 6 = orientations de dalle
         private Transform preview;
         private Material previewMaterial;
 
-        private static readonly (string name, CellShape shape, int part)[] Modes =
+        private readonly (string name, CellShape shape, int part)[] Modes =
         {
             ("bloc entier", CellShape.Full, 0),
             ("dalle en bas", CellShape.SplitY, 0),
@@ -41,7 +43,7 @@ namespace StardustFalls.Player
         {
             cam = GetComponent<Camera>();
             outline = new GameObject("BlockOutline").AddComponent<LineRenderer>();
-            outlineMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = Color.black };
+            outlineMaterial = new Material(previewShader) { color = Color.black };
             outline.sharedMaterial = outlineMaterial;
             outline.widthMultiplier = 0.015f;
             outline.positionCount = Path.Length;
@@ -57,6 +59,13 @@ namespace StardustFalls.Player
 
         private void Update()
         {
+            if (pause.IsPaused)
+            {
+                outline.enabled = false;
+                preview.gameObject.SetActive(false);
+                return;
+            }
+
             Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
             Gamepad pad = Gamepad.current;
@@ -162,6 +171,7 @@ namespace StardustFalls.Player
 
         private void OnGUI()
         {
+            if (pause.IsPaused) return;
             float cx = Screen.width / 2f, cy = Screen.height / 2f, s = crosshairSize;
             if (crosshair != null)
                 GUI.DrawTexture(new Rect(cx - s / 2f, cy - s / 2f, s, s), crosshair);

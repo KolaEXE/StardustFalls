@@ -12,6 +12,8 @@ namespace StardustFalls.Player
         [SerializeField] private float sprintSpeed = 7f;
         [SerializeField] private float jumpHeight = 1.15f;
         [SerializeField] private float gravity = -22f;
+        
+        [SerializeField] private PauseMenu pause;
 
         private const float StepHeight = 0.55f; // une dalle
 
@@ -57,6 +59,7 @@ namespace StardustFalls.Player
                 jump |= pad.buttonSouth.wasPressedThisFrame;
             }
             input = Vector2.ClampMagnitude(input, 1f);
+            if (pause.IsPaused) { input = Vector2.zero; sprint = false; jump = false; }
 
             Quaternion yaw = Quaternion.Euler(0f, cameraTransform.eulerAngles.y, 0f);
             Vector3 move = yaw * new Vector3(input.x, 0f, input.y);

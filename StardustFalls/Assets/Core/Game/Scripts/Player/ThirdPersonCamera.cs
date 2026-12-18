@@ -3,9 +3,10 @@ using UnityEngine.InputSystem;
 
 namespace StardustFalls.Player
 {
-    /// <summary>Caméra orbitale. Échap libère la souris, un clic la reprend.</summary>
+    /// <summary>Caméra orbitale. La souris est gérée par PauseMenu.</summary>
     public sealed class ThirdPersonCamera : MonoBehaviour
     {
+        [SerializeField] private PauseMenu pause;
         [SerializeField] private Transform target;
         [SerializeField] private float distance = 4.5f;
         [SerializeField] private float height = 1.7f;
@@ -15,24 +16,18 @@ namespace StardustFalls.Player
 
         private float yaw, pitch = 20f, smoothedY, velocityY;
 
-        private void Start()
-        {
-            smoothedY = target.position.y;
-            SetCursor(true);
-        }
+        private void Start() => smoothedY = target.position.y;
 
         private void LateUpdate()
         {
-            Keyboard kb = Keyboard.current;
-            Mouse mouse = Mouse.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame) SetCursor(false);
-            else if (mouse != null && mouse.leftButton.wasPressedThisFrame) SetCursor(true);
-
             Vector2 look = Vector2.zero;
-            if (mouse != null && Cursor.lockState == CursorLockMode.Locked)
-                look = mouse.delta.ReadValue() * mouseSensitivity;
-            if (Gamepad.current != null)
-                look += Gamepad.current.rightStick.ReadValue() * (stickSpeed * Time.deltaTime);
+            if (!pause.IsPaused)
+            {
+                Mouse mouse = Mouse.current;
+                if (mouse != null) look = mouse.delta.ReadValue() * mouseSensitivity;
+                if (Gamepad.current != null)
+                    look += Gamepad.current.rightStick.ReadValue() * (stickSpeed * Time.deltaTime);
+            }
 
             yaw += look.x;
             pitch = Mathf.Clamp(pitch - look.y, -60f, 75f);
@@ -50,12 +45,6 @@ namespace StardustFalls.Player
                 ? hit.distance : distance;
 
             transform.SetPositionAndRotation(pivot + back * d, rotation);
-        }
-
-        private static void SetCursor(bool locked)
-        {
-            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = !locked;
         }
     }
 }
