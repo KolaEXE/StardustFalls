@@ -15,11 +15,17 @@ namespace StardustFalls.Networking
         [SerializeField] private VoxelWorldBehaviour world;
         [SerializeField] private SaveSystem save;
 
-        /// <summary>Le seul point d'entrée des modifications du joueur.</summary>
-        public void Request(in EditRequest r)
+        /// <summary>
+        /// Le seul point d'entrée des modifications du joueur. Renvoie true si elle est acceptée.
+        /// Pour un client, la réponse de l'hôte n'est pas encore connue : on suppose que oui.
+        /// </summary>
+        public bool Request(in EditRequest r)
         {
-            if (!IsSpawned) { world.World.TryApply(r); return; } // hors ligne
+            if (!IsSpawned) return world.World.TryApply(r);                       // hors ligne
+            if (IsServerStarted) return ApplyOnServer(r.Cell.x, r.Cell.y, r.Cell.z, r.BlockId, (byte)r.Shape, r.Part);
+
             EditServerRpc(r.Cell.x, r.Cell.y, r.Cell.z, r.BlockId, (byte)r.Shape, r.Part);
+            return true;
         }
 
         public override void OnStartClient()
@@ -35,12 +41,20 @@ namespace StardustFalls.Networking
             SnapshotTargetRpc(connection, WorldSerializer.Serialize(world.World));
         }
 
+        // Applique la modification sur l'hôte, puis prévient tout le monde si elle est valide.
+        private bool ApplyOnServer(int x, int y, int z, ushort blockId, byte shape, byte part)
+        {
+            var request = new EditRequest(new Vector3Int(x, y, z), blockId, (CellShape)shape, part);
+            if (!world.World.TryApply(request)) return false;
+
+            EditObserversRpc(x, y, z, blockId, shape, part);
+            return true;
+        }
+
         [ServerRpc(RequireOwnership = false)]
         private void EditServerRpc(int x, int y, int z, ushort blockId, byte shape, byte part)
         {
-            var request = new EditRequest(new Vector3Int(x, y, z), blockId, (CellShape)shape, part);
-            if (world.World.TryApply(request))
-                EditObserversRpc(x, y, z, blockId, shape, part);
+            ApplyOnServer(x, y, z, blockId, shape, part);
         }
 
         [ObserversRpc]

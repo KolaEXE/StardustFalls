@@ -23,10 +23,15 @@ namespace StardustFalls.Voxels
         private NativeList<Vertex> vertices = new(8192, Allocator.Persistent);
         private NativeList<int> indices = new(12288, Allocator.Persistent);
 
+        // L'ordre des champs doit suivre celui des attributs déclarés dans Upload().
         [StructLayout(LayoutKind.Sequential)]
         private struct Vertex
         {
-            public float3 position, normal, uv;
+            public float3 position;
+            public float3 normal;
+            public Color32 color;  // r = occlusion (0 à 255), g = arêtes saillantes (4 bits)
+            public float3 uv;      // xy = position sur la cellule en mètres, z = couche de texture
+            public half4 bounds;   // étendue de la face en uv : u0, v0, u1, v1
         }
 
         public ChunkMesher(BlockDatabase database)
@@ -60,7 +65,9 @@ namespace StardustFalls.Voxels
             mesh.SetVertexBufferParams(vertices.Length,
                 new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
                 new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.Float32, 3),
-                new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 3));
+                new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 3),
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float16, 4));
             mesh.SetVertexBufferData(vertices.AsArray(), 0, 0, vertices.Length);
             mesh.SetIndexBufferParams(indices.Length, IndexFormat.UInt32);
             mesh.SetIndexBufferData(indices.AsArray(), 0, 0, indices.Length);
@@ -104,6 +111,15 @@ namespace StardustFalls.Voxels
             private Voxel Cell(int3 c) =>
                 Cells[c.x + 1 + (c.z + 1) * Padded + (c.y + 1) * Padded * Padded];
 
+            // Bloc présent dans un huitième de cellule (coordonnées doublées).
+            private ushort OctantId(int3 o)
+            {
+                Voxel v = Cell(o >> 1);
+                return v.shape == CellShape.Full ? v.blockA : v.Part(o[(int)v.shape - 1] & 1);
+            }
+
+            private bool Solid(int3 o) => OctantId(o) != BlockId.Air;
+
             private bool IsFull(int3 c)
             {
                 Voxel v = Cell(c);
@@ -127,35 +143,70 @@ namespace StardustFalls.Voxels
                     min[axis] = part * 0.5f;
                 }
 
+                // La même boîte, en huitièmes de cellule.
+                int3 first = local * 2 + (int3)(min * 2f);
+                int3 count = (int3)(size * 2f);
+
                 for (int face = 0; face < 6; face++)
                 {
                     int3 dir = Direction(face);
-                    if (Hidden(local, min, size, dir)) continue;
+                    if (Hidden(first, count, dir)) continue;
+
+                    int n = dir.x != 0 ? 0 : dir.y != 0 ? 1 : 2;
+                    FaceAxes(face, out int ta, out int su, out int tb, out int sv);
+
+                    // Étendue de la face dans l'espace uv, pour mesurer la distance aux arêtes.
+                    float2 uRange = Range(min[ta], size[ta], su);
+                    float2 vRange = Range(min[tb], size[tb], sv);
+                    var bounds = new half4(new float4(uRange.x, vRange.x, uRange.y, vRange.y));
+
+                    // Bit 0 : arête u0, bit 1 : v0, bit 2 : u1, bit 3 : v1.
+                    int mask = (ConvexEdge(first, count, n, dir[n], ta, -su, tb) ? 1 : 0)
+                             | (ConvexEdge(first, count, n, dir[n], tb, -sv, ta) ? 2 : 0)
+                             | (ConvexEdge(first, count, n, dir[n], ta, su, tb) ? 4 : 0)
+                             | (ConvexEdge(first, count, n, dir[n], tb, sv, ta) ? 8 : 0);
 
                     int start = Vertices.Length;
                     int layer = Layers[math.min(id, MaxBlockId - 1)] + math.min(face, 2);
                     int4 corners = Corners(face);
+                    int4 ao = 0;
+
                     for (int i = 0; i < 4; i++)
                     {
                         int code = corners[i];
-                        float3 p = min + size * new float3(code & 1, (code >> 1) & 1, (code >> 2) & 1);
+                        int3 bits = new int3(code & 1, (code >> 1) & 1, (code >> 2) & 1);
+                        float3 p = min + size * (float3)bits;
+                        int3 corner = first + bits * count; // le sommet, en huitièmes
+
+                        ao[i] = Occlusion(corner, n, dir[n], ta, bits[ta], tb, bits[tb]);
                         Vertices.Add(new Vertex
                         {
                             position = local + p,
                             normal = dir,
-                            uv = new float3(Uv(face, p), layer)
+                            color = new Color32((byte)(ao[i] * 85), (byte)mask, 0, 255),
+                            uv = new float3(Uv(face, p), layer),
+                            bounds = bounds
                         });
                     }
-                    Indices.Add(start); Indices.Add(start + 1); Indices.Add(start + 2);
-                    Indices.Add(start); Indices.Add(start + 2); Indices.Add(start + 3);
+
+                    // On coupe le quad selon la diagonale qui évite les dégradés bancals.
+                    if (ao[0] + ao[2] > ao[1] + ao[3])
+                    {
+                        Indices.Add(start + 1); Indices.Add(start + 2); Indices.Add(start + 3);
+                        Indices.Add(start + 1); Indices.Add(start + 3); Indices.Add(start);
+                    }
+                    else
+                    {
+                        Indices.Add(start); Indices.Add(start + 1); Indices.Add(start + 2);
+                        Indices.Add(start); Indices.Add(start + 2); Indices.Add(start + 3);
+                    }
                 }
             }
 
-            private bool Hidden(int3 cell, float3 min, float3 size, int3 dir)
+            // Cachée si tous les huitièmes de cellule collés à la face sont pleins.
+            private bool Hidden(int3 first, int3 count, int3 dir)
             {
                 int axis = dir.x != 0 ? 0 : dir.y != 0 ? 1 : 2;
-                int3 first = cell * 2 + (int3)(min * 2f);
-                int3 count = (int3)(size * 2f);
                 int beyond = dir[axis] > 0 ? first[axis] + count[axis] : first[axis] - 1;
                 int a = (axis + 1) % 3, b = (axis + 2) % 3;
 
@@ -166,10 +217,49 @@ namespace StardustFalls.Voxels
                     o[axis] = beyond;
                     o[a] += i;
                     o[b] += j;
+                    if (!Solid(o)) return false;
+                }
+                return true;
+            }
 
-                    Voxel v = Cell(o >> 1);
-                    ushort id = v.shape == CellShape.Full ? v.blockA : v.Part(o[(int)v.shape - 1] & 1);
-                    if (id == BlockId.Air) return false;
+            // Occlusion ambiante d'un sommet : 0 (très sombre) à 3 (aucune).
+            // On regarde les trois huitièmes qui touchent le sommet, devant la face.
+            private int Occlusion(int3 p, int n, int sign, int a, int aMax, int b, int bMax)
+            {
+                int front = sign > 0 ? p[n] : p[n] - 1;
+                int aOut = aMax == 1 ? p[a] : p[a] - 1, aIn = aMax == 1 ? p[a] - 1 : p[a];
+                int bOut = bMax == 1 ? p[b] : p[b] - 1, bIn = bMax == 1 ? p[b] - 1 : p[b];
+
+                bool side1 = Solid(Octant(n, front, a, aOut, b, bIn));
+                bool side2 = Solid(Octant(n, front, a, aIn, b, bOut));
+                bool diagonal = Solid(Octant(n, front, a, aOut, b, bOut));
+
+                if (side1 && side2) return 0;
+                return 3 - (side1 ? 1 : 0) - (side2 ? 1 : 0) - (diagonal ? 1 : 0);
+            }
+
+            private static int3 Octant(int n, int nv, int a, int av, int b, int bv)
+            {
+                int3 o = 0;
+                o[n] = nv; o[a] = av; o[b] = bv;
+                return o;
+            }
+
+            // Une arête est saillante si le bloc s'arrête là (rien dans le prolongement
+            // de la face) et que rien ne la recouvre (rien devant).
+            private bool ConvexEdge(int3 first, int3 count, int n, int sign, int a, int outward, int b)
+            {
+                int inner = sign > 0 ? first[n] + count[n] - 1 : first[n];
+                int front = sign > 0 ? inner + 1 : inner - 1;
+                int across = outward > 0 ? first[a] + count[a] : first[a] - 1;
+
+                for (int j = 0; j < count[b]; j++)
+                {
+                    int3 oInner = first, oFront = first;
+                    oInner[n] = inner; oFront[n] = front;
+                    oInner[a] = across; oFront[a] = across;
+                    oInner[b] = first[b] + j; oFront[b] = first[b] + j;
+                    if (Solid(oInner) || Solid(oFront)) return false;
                 }
                 return true;
             }
@@ -195,6 +285,16 @@ namespace StardustFalls.Voxels
                 4 => new int4(1, 3, 7, 5),
                 _ => new int4(4, 6, 2, 0)
             };
+
+            // Les axes (x = 0, y = 1, z = 2) qui portent u et v, et leur sens, pour chaque face.
+            private static void FaceAxes(int face, out int ta, out int su, out int tb, out int sv)
+            {
+                ta = face >= 4 ? 2 : 0; su = face == 2 || face == 5 ? -1 : 1;
+                tb = face < 2 ? 2 : 1;  sv = 1;
+            }
+
+            private static float2 Range(float min, float size, int sign) =>
+                sign > 0 ? new float2(min, min + size) : new float2(1f - (min + size), 1f - min);
 
             private static float2 Uv(int face, float3 p) => face switch
             {

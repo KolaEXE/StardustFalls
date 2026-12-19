@@ -1,4 +1,5 @@
 using FishNet.Object;
+using StardustFalls.Items;
 using StardustFalls.Player;
 using UnityEngine;
 
@@ -19,11 +20,12 @@ namespace StardustFalls.Networking
                 return;
             }
 
-            // Le prefab ne peut pas référencer la scène : on branche la caméra ici.
-            var camera = FindFirstObjectByType<ThirdPersonCamera>();
-            controller.Bind(camera.transform, FindFirstObjectByType<PauseMenu>());
+            // Le prefab ne peut pas référencer la scène : on branche la caméra et l'interface ici.
+            var camera = FindAnyObjectByType<ThirdPersonCamera>();
+            controller.Bind(camera.transform, FindAnyObjectByType<PauseMenu>());
             camera.SetTarget(transform);
             camera.GetComponent<BlockInteractor>().SetPlayer(transform);
+            FindAnyObjectByType<InventoryUI>().SetPlayer(transform);
         }
     }
 }

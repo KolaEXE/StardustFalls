@@ -1,0 +1,259 @@
+using StardustFalls.Player;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace StardustFalls.Items
+{
+    /// <summary>
+    /// Barre d'accès rapide et fenêtre d'inventaire. Tab ou I : ouvrir/fermer.
+    /// E devant un coffre : l'ouvrir. Maj + clic : envoyer dans l'autre inventaire.
+    /// Interface provisoire en OnGUI : elle ne fait que lire et appeler Inventory.
+    /// </summary>
+    public sealed class InventoryUI : MonoBehaviour
+    {
+        private const float Slot = 52f, Gap = 4f, Pad = 12f, Header = 26f;
+        private const int Columns = 9;
+
+        [SerializeField] private PlayerInventory playerInventory;
+        [SerializeField] private PauseMenu pause;
+        [SerializeField] private Transform player; // branché par PlayerNetwork
+        [SerializeField] private float reach = 4f;
+
+        private bool open;
+        private StorageContainer storage;
+        private ItemStack held;            // la pile tenue par la souris
+        private ItemStack hoverStack;
+        private bool hovering;
+        private GUIStyle countStyle, titleStyle;
+
+        public void SetPlayer(Transform t) => player = t;
+
+        private void Update()
+        {
+            Keyboard kb = Keyboard.current;
+            if (kb == null) return;
+
+            if (kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
+            {
+                if (open) Close();
+                else if (!pause.IsMenuOpen) Open(null);
+            }
+            else if (kb.eKey.wasPressedThisFrame && !open && !pause.IsPaused) TryOpenStorage();
+        }
+
+        // Échap est lu ici, après PauseMenu, pour fermer la fenêtre sans ouvrir le menu.
+        private void LateUpdate()
+        {
+            Keyboard kb = Keyboard.current;
+            if (open && kb != null && kb.escapeKey.wasPressedThisFrame) Close();
+        }
+
+        private void TryOpenStorage()
+        {
+            Camera cam = Camera.main;
+            if (cam == null || player == null) return;
+
+            Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+            if (!Physics.Raycast(ray, out RaycastHit hit, 20f)) return;
+
+            var found = hit.collider.GetComponentInParent<StorageContainer>();
+            if (found == null || Vector3.Distance(player.position + Vector3.up, hit.point) > reach) return;
+            Open(found);
+        }
+
+        private void Open(StorageContainer container)
+        {
+            open = true;
+            storage = container;
+            pause.OpenUi();
+        }
+
+        private void Close()
+        {
+            open = false;
+            storage = null;
+            pause.CloseUi();
+            // La pile tenue reste tenue : rien n'est jamais perdu.
+        }
+
+        // ---------------------------------------------------------------- dessin
+
+        private void OnGUI()
+        {
+            if (playerInventory == null || playerInventory.Inventory == null) return;
+            EnsureStyles();
+
+            // On dessine sur une grille de 1080 px de haut, mise à l'échelle de l'écran.
+            float s = Screen.height / 1080f;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1f));
+            float w = Screen.width / s, h = Screen.height / s;
+            hovering = false;
+
+            if (open) DrawWindow(w, h);
+            else DrawSlots(playerInventory.Inventory, 0, Columns, (w - GridWidth) / 2f, h - Slot - 20f,
+                           highlight: true, interactive: false);
+
+            if (Event.current.type != EventType.Repaint) return;
+            if (open && !held.IsEmpty)
+            {
+                Vector2 m = Event.current.mousePosition;
+                DrawStack(new Rect(m.x - Slot / 2f, m.y - Slot / 2f, Slot, Slot), held, true);
+            }
+            DrawTooltip();
+        }
+
+        private static float GridWidth => Columns * Slot + (Columns - 1) * Gap;
+
+        private void DrawWindow(float w, float h)
+        {
+            Inventory inv = playerInventory.Inventory;
+            float rowH = Slot + Gap;
+            int storageRows = storage != null ? storage.Inventory.Size / Columns : 0;
+
+            float height = Pad * 2 + Header + 3 * rowH + Gap * 3 + rowH
+                         + (storageRows > 0 ? Header + storageRows * rowH + Gap * 3 : 0f);
+            float x0 = (w - GridWidth) / 2f, y0 = (h - height) / 2f;
+
+            Fill(new Rect(x0 - Pad, y0, GridWidth + Pad * 2, height), new Color(0f, 0f, 0f, 0.65f));
+            float y = y0 + Pad;
+
+            if (storageRows > 0)
+            {
+                Label(storage.Title, x0, y);
+                y += Header;
+                DrawSlots(storage.Inventory, 0, storage.Inventory.Size, x0, y, false, true);
+                y += storageRows * rowH + Gap * 3;
+            }
+
+            Label("Inventaire", x0, y);
+            y += Header;
+            DrawSlots(inv, Columns, 27, x0, y, false, true);          // le sac
+            y += 3 * rowH + Gap * 3;
+            DrawSlots(inv, 0, Columns, x0, y, true, true);            // la barre
+
+            if (playerInventory.Creative) DrawCatalog(x0 + GridWidth + Pad * 3, y0);
+        }
+
+        // Dessine une grille de cases et gère les clics.
+        private void DrawSlots(Inventory inv, int first, int count, float x, float y, bool highlight, bool interactive)
+        {
+            Event e = Event.current;
+            for (int i = 0; i < count; i++)
+            {
+                int slot = first + i;
+                var rect = new Rect(x + (i % Columns) * (Slot + Gap), y + (i / Columns) * (Slot + Gap), Slot, Slot);
+                bool selected = highlight && slot == playerInventory.Selected;
+
+                Fill(rect, selected ? new Color(1f, 1f, 1f, 0.35f) : new Color(1f, 1f, 1f, 0.12f));
+                if (selected) Frame(rect, 3f, Color.white);
+
+                ItemStack stack = inv.Get(slot);
+                DrawStack(rect, stack, true);
+
+                if (!interactive || !rect.Contains(e.mousePosition)) continue;
+                hovering = !stack.IsEmpty;
+                hoverStack = stack;
+
+                if (e.type != EventType.MouseDown) continue;
+                if (e.shift && e.button == 0) inv.QuickMove(slot, OtherInventory(inv));
+                else inv.Click(slot, ref held, e.button == 1);
+                e.Use();
+            }
+        }
+
+        // Maj + clic envoie vers l'autre inventaire : le coffre ouvert, ou le sac du joueur.
+        private Inventory OtherInventory(Inventory inv)
+        {
+            if (inv == playerInventory.Inventory) return storage != null ? storage.Inventory : null;
+            return playerInventory.Inventory;
+        }
+
+        // Créatif : tous les objets, pour en prendre une pile. Cliquer avec une pile tenue la jette.
+        private void DrawCatalog(float x, float y)
+        {
+            var items = playerInventory.Database.All;
+            const int cols = 6;
+            int rows = (items.Count + cols - 1) / cols;
+            float width = cols * Slot + (cols - 1) * Gap;
+
+            Fill(new Rect(x - Pad, y, width + Pad * 2, Pad * 2 + Header + rows * (Slot + Gap)),
+                 new Color(0f, 0f, 0f, 0.65f));
+            Label("Catalogue (créatif)", x, y + Pad);
+
+            Event e = Event.current;
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i] == null) continue;
+                var rect = new Rect(x + (i % cols) * (Slot + Gap), y + Pad + Header + (i / cols) * (Slot + Gap), Slot, Slot);
+                Fill(rect, new Color(1f, 1f, 1f, 0.12f));
+
+                var stack = new ItemStack(items[i].id, 1);
+                DrawStack(rect, stack, false);
+                if (!rect.Contains(e.mousePosition)) continue;
+
+                hovering = true;
+                hoverStack = stack;
+                if (e.type != EventType.MouseDown) continue;
+                held = !held.IsEmpty ? default
+                     : new ItemStack(items[i].id, e.button == 1 ? 1 : items[i].maxStack);
+                e.Use();
+            }
+        }
+
+        private void DrawStack(Rect rect, ItemStack stack, bool showCount)
+        {
+            if (stack.IsEmpty || !playerInventory.Database.TryGet(stack.itemId, out ItemData item)) return;
+
+            var inner = new Rect(rect.x + 6f, rect.y + 6f, rect.width - 12f, rect.height - 12f);
+            Texture2D icon = item.Icon;
+            if (icon != null) GUI.DrawTexture(inner, icon, ScaleMode.ScaleToFit);
+            else Fill(inner, item.PlaceholderColor);
+
+            if (!showCount || stack.count <= 1) return;
+            GUI.color = Color.black; // une ombre pour que le chiffre reste lisible
+            GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width - 4f, rect.height - 2f), stack.count.ToString(), countStyle);
+            GUI.color = Color.white;
+            GUI.Label(new Rect(rect.x, rect.y, rect.width - 4f, rect.height - 3f), stack.count.ToString(), countStyle);
+        }
+
+        private void DrawTooltip()
+        {
+            if (!hovering || !playerInventory.Database.TryGet(hoverStack.itemId, out ItemData item)) return;
+
+            var content = new GUIContent(item.displayName);
+            Vector2 size = titleStyle.CalcSize(content);
+            Vector2 m = Event.current.mousePosition;
+            var rect = new Rect(m.x + 16f, m.y + 16f, size.x + 14f, size.y + 6f);
+            Fill(rect, new Color(0f, 0f, 0f, 0.85f));
+            GUI.Label(new Rect(rect.x + 7f, rect.y + 3f, size.x, size.y), content, titleStyle);
+        }
+
+        private void Label(string text, float x, float y) =>
+            GUI.Label(new Rect(x, y, 400f, Header), text, titleStyle);
+
+        private static void Fill(Rect rect, Color color)
+        {
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+
+        private static void Frame(Rect r, float t, Color color)
+        {
+            Fill(new Rect(r.x, r.y, r.width, t), color);
+            Fill(new Rect(r.x, r.yMax - t, r.width, t), color);
+            Fill(new Rect(r.x, r.y, t, r.height), color);
+            Fill(new Rect(r.xMax - t, r.y, t, r.height), color);
+        }
+
+        private void EnsureStyles()
+        {
+            if (countStyle != null) return;
+            countStyle = new GUIStyle(GUI.skin.label)
+                { alignment = TextAnchor.LowerRight, fontSize = 15, fontStyle = FontStyle.Bold };
+            countStyle.normal.textColor = Color.white;
+            titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 16 };
+            titleStyle.normal.textColor = Color.white;
+        }
+    }
+}

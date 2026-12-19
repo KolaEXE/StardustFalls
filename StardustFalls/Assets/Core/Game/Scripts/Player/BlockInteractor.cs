@@ -1,7 +1,8 @@
+using StardustFalls.Items;
+using StardustFalls.Networking;
 using StardustFalls.Voxels;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using StardustFalls.Networking;
 
 namespace StardustFalls.Player
 {
@@ -10,22 +11,21 @@ namespace StardustFalls.Player
     public sealed class BlockInteractor : MonoBehaviour
     {
         [SerializeField] private VoxelWorldBehaviour world;
-        [SerializeField] private Transform player;
+        [SerializeField] private WorldNetwork worldNet;
+        [SerializeField] private PlayerInventory inventory;
+        [SerializeField] private PauseMenu pause;
+        [SerializeField] private Transform player; // branché par PlayerNetwork
         [SerializeField] private float reach = 4f;
         [SerializeField] private Texture2D crosshair; // vide = un simple +
         [SerializeField] private float crosshairSize = 24f;
         [SerializeField] private Shader previewShader; // BlockPreview.shader
 
-        [SerializeField] private PauseMenu pause;
-
-        [SerializeField] private WorldNetwork worldNet;
-        public void SetPlayer(Transform t) => player = t;
-
         private Camera cam;
-        private ushort selected = BlockId.Dirt;
         private int mode; // 0 = bloc entier, 1 à 6 = orientations de dalle
         private Transform preview;
         private Material previewMaterial;
+        private LineRenderer outline;
+        private Material outlineMaterial;
 
         private readonly (string name, CellShape shape, int part)[] Modes =
         {
@@ -37,15 +37,16 @@ namespace StardustFalls.Player
             ("dalle verticale -Z", CellShape.SplitZ, 0),
             ("dalle verticale -X", CellShape.SplitX, 0),
         };
-        private LineRenderer outline;
-        private Material outlineMaterial;
 
         // Parcours des arêtes d'une boîte.
         private static readonly int[] Path = { 0,1,2,3,0,4,5,1,5,6,2,6,7,3,7,4 };
 
+        public void SetPlayer(Transform t) => player = t;
+
         private void Awake()
         {
             cam = GetComponent<Camera>();
+
             outline = new GameObject("BlockOutline").AddComponent<LineRenderer>();
             outlineMaterial = new Material(previewShader) { color = Color.black };
             outline.sharedMaterial = outlineMaterial;
@@ -73,10 +74,13 @@ namespace StardustFalls.Player
             Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
             Gamepad pad = Gamepad.current;
-            SelectBlock(kb, pad);
+            if ((kb?.rKey.wasPressedThisFrame ?? false) || (pad?.buttonWest.wasPressedThisFrame ?? false))
+                mode = (mode + 1) % Modes.Length;
 
+            // On ne vise que le terrain : un coffre ou un autre objet ne se casse pas.
             Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f));
             bool found = Physics.Raycast(ray, out RaycastHit hit, 20f)
+                         && hit.collider.TryGetComponent(out ChunkView _)
                          && Vector3.Distance(player.position + Vector3.up, hit.point) <= reach;
             outline.enabled = found;
             preview.gameObject.SetActive(false);
@@ -93,23 +97,30 @@ namespace StardustFalls.Player
                 ? 0 : (inside[(int)voxel.shape - 1] - target[(int)voxel.shape - 1] >= 0.5f ? 1 : 0);
             DrawOutline(target, voxel.shape, targetPart);
 
-            bool canPlace = GetPlacement(point, normal, out EditRequest placement);
-            if (mode != 0) ShowPreview(placement, canPlace);
+            // Le bloc à poser dépend de la case choisie dans la barre.
+            bool hasBlock = inventory.TryGetBlockToPlace(out ushort blockId);
+            EditRequest placement = default;
+            bool canPlace = hasBlock && GetPlacement(point, normal, blockId, out placement);
+            if (hasBlock && mode != 0) ShowPreview(placement, canPlace);
 
             if (Cursor.lockState != CursorLockMode.Locked) return;
 
             if ((mouse?.leftButton.wasPressedThisFrame ?? false)
                 || (pad?.rightTrigger.wasPressedThisFrame ?? false))
-                worldNet.Request(new EditRequest(target, BlockId.Air, voxel.shape, targetPart));
+            {
+                ushort brokenId = voxel.shape == CellShape.Full ? voxel.blockA : voxel.Part(targetPart);
+                if (worldNet.Request(new EditRequest(target, BlockId.Air, voxel.shape, targetPart)))
+                    inventory.OnBlockBroken(brokenId);
+            }
             else if ((mouse?.rightButton.wasPressedThisFrame ?? false)
                      || (pad?.leftTrigger.wasPressedThisFrame ?? false))
             {
-                if (canPlace) worldNet.Request(placement);  
+                if (canPlace && worldNet.Request(placement)) inventory.OnBlockPlaced();
             }
         }
 
-        // Où irait le bloc, et a-t-on le droit de l'y mettre ?
-        private bool GetPlacement(Vector3 point, Vector3 normal, out EditRequest request)
+        // La demande de pose : dans quelle cellule, avec quelle forme.
+        private EditRequest BuildRequest(Vector3 point, Vector3 normal, ushort blockId)
         {
             Vector3Int cell = Vector3Int.FloorToInt(point + normal * 0.01f);
             Voxel existing = world.World.Get(cell);
@@ -122,15 +133,23 @@ namespace StardustFalls.Player
                 shape = existing.shape;
                 part = existing.blockA == BlockId.Air ? 0 : 1;
             }
-            request = new EditRequest(cell, selected, shape, part);
+            return new EditRequest(cell, blockId, shape, part);
+        }
+
+        // A-t-on le droit de poser ici ?
+        private bool GetPlacement(Vector3 point, Vector3 normal, ushort blockId, out EditRequest request)
+        {
+            request = BuildRequest(point, normal, blockId);
+            Voxel existing = world.World.Get(request.Cell);
+            bool half = !existing.IsEmpty && existing.shape != CellShape.Full;
 
             bool free = existing.IsEmpty
-                        || (half && existing.shape == shape && existing.Part(part) == BlockId.Air);
-            if (!free || !world.World.Contains(cell)) return false;
+                        || (half && existing.shape == request.Shape && existing.Part(request.Part) == BlockId.Air);
+            if (!free || !world.World.Contains(request.Cell)) return false;
 
             // Interdit de poser un bloc dans le joueur.
-            Voxel.GetBox(shape, part, out Vector3 min, out Vector3 size);
-            Vector3 center = world.transform.TransformPoint((Vector3)cell + min + size * 0.5f);
+            Voxel.GetBox(request.Shape, request.Part, out Vector3 min, out Vector3 size);
+            Vector3 center = world.transform.TransformPoint((Vector3)request.Cell + min + size * 0.5f);
             return !Physics.CheckBox(center, size * 0.48f, world.transform.rotation, 1 << 2,
                                      QueryTriggerInteraction.Ignore);
         }
@@ -144,18 +163,6 @@ namespace StardustFalls.Player
             preview.localScale = size * 0.995f;
             previewMaterial.color = valid ? new Color(1f, 1f, 1f, 0.35f) : new Color(1f, 0.2f, 0.2f, 0.35f);
             preview.gameObject.SetActive(true);
-        }
-
-        // 1 à 9 : le bloc (numéro = identifiant). R : orientation suivante.
-        private void SelectBlock(Keyboard kb, Gamepad pad)
-        {
-            if ((kb?.rKey.wasPressedThisFrame ?? false) || (pad?.buttonWest.wasPressedThisFrame ?? false))
-                mode = (mode + 1) % Modes.Length;
-            if (kb == null) return;
-
-            for (int i = 0; i < 9; i++)
-                if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame)
-                    selected = (ushort)(i + 1);
         }
 
         private void DrawOutline(Vector3Int cell, CellShape shape, int part)
@@ -182,7 +189,7 @@ namespace StardustFalls.Player
             else
                 GUI.Label(new Rect(cx - 4, cy - 11, 20, 20), "+");
 
-            GUI.Label(new Rect(10, 10, 300, 20), $"Bloc {selected} - {Modes[mode].name} (R)");
+            GUI.Label(new Rect(10, 10, 300, 20), $"{Modes[mode].name} (R)");
         }
 
         private void OnDestroy()

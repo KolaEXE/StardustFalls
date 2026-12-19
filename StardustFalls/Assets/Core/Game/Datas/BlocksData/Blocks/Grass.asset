@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1def772e85ab5e241b3b7c66dd735d27, type: 3}
-  m_Name: grass
+  m_Name: Grass
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Voxels.BlockData
   id: 2
   top: {fileID: 0}
