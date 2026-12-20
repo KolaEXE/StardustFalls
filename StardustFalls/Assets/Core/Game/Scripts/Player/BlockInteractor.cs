@@ -45,6 +45,16 @@ namespace StardustFalls.Player
 
         private void Awake()
         {
+            // On vérifie les champs de l'Inspector : un message clair vaut mieux qu'un plantage.
+            bool ok = Require(world != null, "World") & Require(worldNet != null, "World Net")
+                    & Require(inventory != null, "Inventory") & Require(pause != null, "Pause")
+                    & Require(previewShader != null, "Preview Shader");
+            if (!ok)
+            {
+                enabled = false;
+                return;
+            }
+
             cam = GetComponent<Camera>();
 
             outline = new GameObject("BlockOutline").AddComponent<LineRenderer>();
@@ -60,6 +70,12 @@ namespace StardustFalls.Player
             previewMaterial = new Material(previewShader);
             cube.GetComponent<MeshRenderer>().sharedMaterial = previewMaterial;
             preview = cube.transform;
+        }
+
+        private bool Require(bool present, string field)
+        {
+            if (!present) Debug.LogError($"BlockInteractor : le champ {field} est vide.", this);
+            return present;
         }
 
         private void Update()

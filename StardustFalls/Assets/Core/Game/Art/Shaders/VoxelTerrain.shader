@@ -24,6 +24,7 @@ Shader "StardustFalls/VoxelTerrain"
 
             // Réglages globaux envoyés par VoxelGraphics (0 = effet désactivé).
             float _VoxelAO;          // force de l'occlusion ambiante
+            float _VoxelAOPower;     // contraste : plus il est haut, plus les creux sont marqués
             float _VoxelEdge;        // force du liseré clair
             float _VoxelEdgeWidth;   // largeur du liseré, en mètres
             float _VoxelBevel;       // largeur du biseau, en mètres
@@ -102,7 +103,7 @@ Shader "StardustFalls/VoxelTerrain"
                 albedo = saturate(albedo + _VoxelEdgeColor.rgb * h);
 
                 // Occlusion ambiante : surtout sur la lumière ambiante, un peu sur le soleil.
-                float aoFactor = lerp(1.0 - _VoxelAO, 1.0, i.ao);
+                float aoFactor = lerp(1.0 - _VoxelAO, 1.0, pow(max(i.ao, 0.0001), max(_VoxelAOPower, 0.01)));
                 float3 nWS = normalize(TransformObjectToWorldNormal(nb));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 half3 light = SampleSH(nWS) * aoFactor

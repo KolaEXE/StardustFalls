@@ -8,7 +8,8 @@ namespace StardustFalls.Voxels
     {
         [Header("Occlusion ambiante")]
         [SerializeField] private bool ambientOcclusion = true;
-        [SerializeField, Range(0f, 1f)] private float aoStrength = 0.55f;
+        [SerializeField, Range(0f, 1f)] private float aoStrength = 0.75f;
+        [SerializeField, Range(0.5f, 3f)] private float aoContrast = 1.6f;
 
         [Header("Liseré clair sur les arêtes")]
         [SerializeField] private bool edgeHighlight = true;
@@ -41,6 +42,7 @@ namespace StardustFalls.Voxels
         private void Apply()
         {
             Shader.SetGlobalFloat("_VoxelAO", ambientOcclusion ? aoStrength : 0f);
+            Shader.SetGlobalFloat("_VoxelAOPower", aoContrast);
             Shader.SetGlobalFloat("_VoxelEdge", edgeHighlight ? edgeStrength : 0f);
             Shader.SetGlobalFloat("_VoxelEdgeWidth", edgeWidth);
             Shader.SetGlobalColor("_VoxelEdgeColor", edgeColor);

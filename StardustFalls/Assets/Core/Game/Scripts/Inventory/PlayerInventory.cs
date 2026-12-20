@@ -24,6 +24,13 @@ namespace StardustFalls.Items
 
         private void Awake()
         {
+            if (database == null || pause == null)
+            {
+                Debug.LogError("PlayerInventory : remplis les champs Database et Pause dans l'Inspector.", this);
+                enabled = false;
+                return;
+            }
+
             database.Initialize();
             Inventory = new Inventory(HotbarSize * Rows, database);
             foreach (ItemAmount start in startingItems)
@@ -58,6 +65,8 @@ namespace StardustFalls.Items
         public bool TryGetBlockToPlace(out ushort blockId)
         {
             blockId = 0;
+            if (Inventory == null) return false;
+
             ItemStack stack = Inventory.Get(Selected);
             if (stack.IsEmpty || !database.TryGet(stack.itemId, out ItemData item) || item.block == null)
                 return false;
@@ -69,13 +78,13 @@ namespace StardustFalls.Items
         /// <summary>À appeler quand un bloc vient d'être posé.</summary>
         public void OnBlockPlaced()
         {
-            if (!creative) Inventory.RemoveAt(Selected, 1);
+            if (Inventory != null && !creative) Inventory.RemoveAt(Selected, 1);
         }
 
         /// <summary>À appeler quand un bloc vient d'être cassé : l'objet va dans l'inventaire.</summary>
         public void OnBlockBroken(ushort blockId)
         {
-            if (creative) return;
+            if (Inventory == null || creative) return;
             if (database.TryGetForBlock(blockId, out ItemData item)) Inventory.Add(item.id, 1);
         }
     }

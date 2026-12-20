@@ -14,8 +14,6 @@ GameObject:
   - component: {fileID: 8953172274763833670}
   - component: {fileID: 5532673122354231430}
   - component: {fileID: 5228605808659796865}
-  - component: {fileID: -1576908594513360338}
-  - component: {fileID: 2786283372144739478}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -140,7 +138,7 @@ MonoBehaviour:
   _initializeOrder: 0
   _preventDespawnOnDisconnect: 0
   _defaultDespawnType: 0
-  _initializedTimestamp: -8584039153666071867
+  _initializedTimestamp: -8584038299788749564
 --- !u!114 &5532673122354231430
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -203,44 +201,6 @@ MonoBehaviour:
   _componentIndexCache: 1
   _addedNetworkObject: {fileID: 8953172274763833670}
   _networkObjectCache: {fileID: 8953172274763833670}
---- !u!114 &-1576908594513360338
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 247078694745040292}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 70bfce2b0cb16954299c4ca2c42e3de2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Items.PlayerInventory
-  database: {fileID: 0}
-  pause: {fileID: 0}
-  creative: 1
-  startingItems:
-  - item: {fileID: 11400000, guid: ab92ad7ee23985046b66abafb89905a7, type: 2}
-    count: 34
-  - item: {fileID: 11400000, guid: d4bb2a0b633c46f4aaaf3ce390547460, type: 2}
-    count: 31
-  - item: {fileID: 11400000, guid: 82096357cccb02a4a8527e4f36173068, type: 2}
-    count: 21
---- !u!114 &2786283372144739478
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 247078694745040292}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 939a79432a19ff746a56217e63aa989e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Items.InventoryUI
-  playerInventory: {fileID: -1576908594513360338}
-  pause: {fileID: 0}
-  player: {fileID: 0}
-  reach: 4
 --- !u!1 &6626456084769941251
 GameObject:
   m_ObjectHideFlags: 0
