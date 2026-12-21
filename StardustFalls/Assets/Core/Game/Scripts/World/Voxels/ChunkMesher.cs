@@ -10,11 +10,15 @@ using UnityEngine.Rendering;
 
 namespace StardustFalls.Voxels
 {
-    /// <summary>Construit les meshes de chunks avec Burst, sans allocation à chaque édition.</summary>
+    /// <summary>
+    /// Transforme les données d'un chunk en mesh, avec Burst et sans allocation à chaque édition.
+    /// Pour chaque face visible, il calcule aussi l'occlusion ambiante et les arêtes saillantes
+    /// que le shader utilise pour le rendu (voir VoxelTerrain.shader).
+    /// </summary>
     public sealed class ChunkMesher : IDisposable
     {
-        private const int Padded = Chunk.Size + 2; // le chunk plus une cellule de bordure
-        private const int MaxBlockId = 1024;
+        private const int Padded = Chunk.Size + 2; // le chunk plus une cellule de bordure, pour voir les voisins
+        private const int MaxBlockId = BlockDatabase.MaxId; // taille de la table couche-par-bloc
 
         private static readonly ProfilerMarker Marker = new("Voxels.BuildMesh");
 
@@ -23,7 +27,7 @@ namespace StardustFalls.Voxels
         private NativeList<Vertex> vertices = new(8192, Allocator.Persistent);
         private NativeList<int> indices = new(12288, Allocator.Persistent);
 
-        // L'ordre des champs doit suivre celui des attributs déclarés dans Upload().
+        // Un sommet. L'ordre des champs doit suivre celui des attributs déclarés dans Upload().
         [StructLayout(LayoutKind.Sequential)]
         private struct Vertex
         {
@@ -40,6 +44,7 @@ namespace StardustFalls.Voxels
                 layers[id] = database.Layer((ushort)id, 0);
         }
 
+        /// <summary>Copie le chunk et sa bordure, construit le mesh avec Burst, puis l'envoie au GPU.</summary>
         public void Build(VoxelWorld world, Vector3Int chunkCoord, Mesh mesh)
         {
             using var scope = Marker.Auto();
@@ -111,7 +116,7 @@ namespace StardustFalls.Voxels
             private Voxel Cell(int3 c) =>
                 Cells[c.x + 1 + (c.z + 1) * Padded + (c.y + 1) * Padded * Padded];
 
-            // Bloc présent dans un huitième de cellule (coordonnées doublées).
+            // Le bloc présent dans un huitième de cellule (coordonnées doublées).
             private ushort OctantId(int3 o)
             {
                 Voxel v = Cell(o >> 1);
@@ -143,7 +148,7 @@ namespace StardustFalls.Voxels
                     min[axis] = part * 0.5f;
                 }
 
-                // La même boîte, en huitièmes de cellule.
+                // La même boîte en huitièmes de cellule : c'est la précision de nos formes.
                 int3 first = local * 2 + (int3)(min * 2f);
                 int3 count = (int3)(size * 2f);
 
@@ -223,7 +228,7 @@ namespace StardustFalls.Voxels
             }
 
             // Occlusion ambiante d'un sommet : 0 (très sombre) à 3 (aucune).
-            // On regarde les trois huitièmes qui touchent le sommet, devant la face.
+            // On regarde les trois huitièmes qui touchent ce sommet, juste devant la face.
             private int Occlusion(int3 p, int n, int sign, int a, int aMax, int b, int bMax)
             {
                 int front = sign > 0 ? p[n] : p[n] - 1;
@@ -245,8 +250,8 @@ namespace StardustFalls.Voxels
                 return o;
             }
 
-            // Une arête est saillante si le bloc s'arrête là (rien dans le prolongement
-            // de la face) et que rien ne la recouvre (rien devant).
+            // Une arête est saillante si le bloc s'arrête là (rien dans le prolongement de la face)
+            // et que rien ne la recouvre (rien devant). Sert au liseré et au biseau.
             private bool ConvexEdge(int3 first, int3 count, int n, int sign, int a, int outward, int b)
             {
                 int inner = sign > 0 ? first[n] + count[n] - 1 : first[n];
@@ -286,7 +291,8 @@ namespace StardustFalls.Voxels
                 _ => new int4(4, 6, 2, 0)
             };
 
-            // Les axes (x = 0, y = 1, z = 2) qui portent u et v, et leur sens, pour chaque face.
+            // Pour chaque face : les axes (x = 0, y = 1, z = 2) qui portent u et v, et leur sens.
+            // Doit rester cohérent avec Uv() et avec FaceAxes() du shader.
             private static void FaceAxes(int face, out int ta, out int su, out int tb, out int sv)
             {
                 ta = face >= 4 ? 2 : 0; su = face == 2 || face == 5 ? -1 : 1;

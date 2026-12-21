@@ -1,30 +1,43 @@
 using System;
 using System.IO;
+using StardustFalls.Controls;
 using StardustFalls.Voxels;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace StardustFalls.Saving
 {
-    /// <summary>F5 sauvegarder, F6 backup, F9 liste des backups.</summary>
+    /// <summary>
+    /// Sauvegarde automatique, manuelle et par backups. Règles de sécurité :
+    /// une sauvegarde illisible n'est jamais écrasée, et un client ne sauvegarde jamais le monde de l'hôte.
+    /// </summary>
     public sealed class SaveSystem : MonoBehaviour
     {
+        [SerializeField] private InputService input;
         [SerializeField] private VoxelWorldBehaviour world;
         [SerializeField] private string worldName = "MaFerme";
         [SerializeField] private float autoSaveMinutes = 5f;
         [SerializeField, Min(1)] private int autoBackupsKept = 10;
 
         private WorldStorage storage;
-        private bool dirty, loaded;
+        private bool dirty;      // le monde a changé depuis la dernière sauvegarde
+        private bool loaded;     // le monde a été lu sans erreur : sauvegarder est sûr
         private float timer;
-        private string[] backups;
+        private string[] backups; // la liste affichée, ou null si fermée
         private int choice;
         private string message = "";
 
+        /// <summary>Vrai pour un client réseau : plus aucune écriture disque.</summary>
         public bool ReadOnly { get; set; }
 
         private void Start()
         {
+            if (input == null || world == null)
+            {
+                Debug.LogError("SaveSystem : remplis les champs Input et World.", this);
+                enabled = false;
+                return;
+            }
+
             storage = new WorldStorage(worldName);
             loaded = !storage.Exists || TryLoad(storage.Read);
 
@@ -35,7 +48,7 @@ namespace StardustFalls.Saving
                 storage.Prune(autoBackupsKept);
                 dirty = !storage.Exists;
             }
-            else message = "Sauvegarde illisible : F9 pour restaurer un backup. Rien ne sera écrasé.";
+            else message = "Sauvegarde illisible : ouvre la liste des backups pour en restaurer un. Rien ne sera écrasé.";
 
             world.World.CellChanged += OnCellChanged;
             Debug.Log($"Monde enregistré dans : {storage.Folder}");
@@ -46,26 +59,23 @@ namespace StardustFalls.Saving
             timer += Time.unscaledDeltaTime;
             if (dirty && timer >= autoSaveMinutes * 60f) Save();
 
-            Keyboard kb = Keyboard.current;
-            if (kb == null) return;
-
-            if (kb.f5Key.wasPressedThisFrame) Save();
-            if (kb.f6Key.wasPressedThisFrame && Save())
+            if (input.Pressed(GameAction.QuickSave)) Save();
+            if (input.Pressed(GameAction.QuickBackup) && Save())
             {
                 storage.Backup("manuel");
                 message = "Backup créé.";
                 backups = null;
             }
-            if (kb.f9Key.wasPressedThisFrame)
+            if (input.Pressed(GameAction.BackupMenu))
             {
                 backups = backups == null ? storage.List() : null;
                 choice = 0;
             }
 
             if (backups == null || backups.Length == 0) return;
-            if (kb.downArrowKey.wasPressedThisFrame) choice = (choice + 1) % backups.Length;
-            if (kb.upArrowKey.wasPressedThisFrame) choice = (choice + backups.Length - 1) % backups.Length;
-            if (kb.enterKey.wasPressedThisFrame) Restore(backups[choice]);
+            if (input.Pressed(GameAction.UiDown)) choice = (choice + 1) % backups.Length;
+            if (input.Pressed(GameAction.UiUp)) choice = (choice + backups.Length - 1) % backups.Length;
+            if (input.Pressed(GameAction.UiConfirm)) Restore(backups[choice]);
         }
 
         private bool Save()
@@ -74,7 +84,7 @@ namespace StardustFalls.Saving
             if (!loaded || ReadOnly) return false;
             try
             {
-                storage.Write(WorldSerializer.Serialize(world.World));
+                storage.Write(WorldSerializer.Serialize(world.World, world.Blocks));
                 dirty = false;
                 message = $"Sauvegardé à {DateTime.Now:HH:mm:ss}";
                 return true;
@@ -89,6 +99,8 @@ namespace StardustFalls.Saving
 
         private void Restore(string path)
         {
+            if (ReadOnly) return;
+
             // On protège d'abord l'état actuel pour pouvoir revenir en arrière.
             if (loaded)
             {
@@ -110,12 +122,18 @@ namespace StardustFalls.Saving
             message = "Backup restauré.";
         }
 
+        // Lit les données et reconstruit les vues. Renvoie false si elles sont illisibles.
         private bool TryLoad(Func<byte[]> read)
         {
             try
             {
-                WorldSerializer.Deserialize(read(), world.World);
+                int unknown = WorldSerializer.Deserialize(read(), world.World, world.Blocks);
                 world.RebuildAll();
+                if (unknown > 0)
+                {
+                    message = $"{unknown} type(s) de blocs inconnus (mod absent ?) remplacés par de l'air.";
+                    Debug.LogWarning(message);
+                }
                 return true;
             }
             catch (Exception e)
@@ -134,10 +152,12 @@ namespace StardustFalls.Saving
 
         private void OnGUI()
         {
+            if (Event.current.type != EventType.Repaint) return;
+
             GUI.Label(new Rect(10, 30, 600, 20), message);
             if (backups == null) return;
 
-            GUI.Box(new Rect(10, 55, 360, 260), "Backups (flèches + Entrée, F9 ferme)");
+            GUI.Box(new Rect(10, 55, 360, 260), "Backups (haut/bas, valider pour restaurer)");
             int first = Mathf.Max(0, choice - 9);
             for (int i = first; i < backups.Length && i < first + 10; i++)
                 GUI.Label(new Rect(20, 80 + (i - first) * 22, 340, 20),

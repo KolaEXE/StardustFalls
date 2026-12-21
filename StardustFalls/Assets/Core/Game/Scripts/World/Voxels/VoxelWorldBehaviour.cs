@@ -3,66 +3,86 @@ using UnityEngine;
 
 namespace StardustFalls.Voxels
 {
-    /// <summary>À placer sur un GameObject vide, en (0,0,0).</summary>
+    /// <summary>
+    /// Fait vivre la parcelle dans la scène : génère le terrain de test, crée un ChunkView par chunk
+    /// et reconstruit ceux qui ont changé. À placer sur un objet vide en (0, 0, 0).
+    /// </summary>
     public sealed class VoxelWorldBehaviour : MonoBehaviour
     {
         [SerializeField] private Vector3Int sizeInChunks = new(2, 1, 2); // 32 x 16 x 32 m
         [SerializeField] private int groundHeight = 8;                   // en mètres
-
         [SerializeField] private BlockDatabase database;
 
         public VoxelWorld World { get; private set; }
+        public IBlockRegistry Blocks => database;
 
         private readonly Dictionary<Vector3Int, ChunkView> views = new();
-        private readonly HashSet<Vector3Int> dirty = new();
+        private readonly HashSet<Vector3Int> dirty = new(); // chunks à reconstruire
         private Material material;
         private ChunkMesher mesher;
 
         private void Awake()
         {
+            if (database == null)
+            {
+                Debug.LogError("VoxelWorldBehaviour : le champ Database est vide.", this);
+                enabled = false;
+                return;
+            }
+
             material = database.CreateMaterial();
-            mesher = new ChunkMesher(database);
+            mesher = new ChunkMesher(database); // après CreateMaterial : il lit les couches de textures
             World = new VoxelWorld(sizeInChunks, database.Contains);
             Generate();
             CreateViews();
             World.CellChanged += OnCellChanged;
         }
 
+        // Une seule reconstruction par chunk et par frame, même après plusieurs modifications.
         private void LateUpdate()
         {
+            if (dirty.Count == 0) return;
             foreach (Vector3Int coord in dirty) views[coord].Rebuild(mesher);
             dirty.Clear();
         }
 
-        /// <summary>À appeler après un chargement (SetRaw ne prévient pas les vues).</summary>
+        /// <summary>À appeler après un chargement : SetRaw ne prévient pas les vues.</summary>
         public void RebuildAll()
         {
             foreach (Vector3Int coord in views.Keys) dirty.Add(coord);
         }
 
+        // Terrain de test : sol plat et un escalier. Sera remplacé par la vraie parcelle.
         private void Generate()
         {
+            ushort grass = database.IdOf("stardust:grass");
+            ushort dirt = database.IdOf("stardust:dirt");
+            ushort stone = database.IdOf("stardust:stone");
+            if (grass == BlockId.Air || dirt == BlockId.Air || stone == BlockId.Air)
+            {
+                Debug.LogError("Terrain de test : il faut les blocs stardust:grass, stardust:dirt et stardust:stone.", this);
+                return;
+            }
+
             Vector3Int size = World.SizeInCells;
             for (int x = 0; x < size.x; x++)
             for (int z = 0; z < size.z; z++)
             {
                 for (int y = 0; y < groundHeight; y++)
                 {
-                    ushort id = y == groundHeight - 1 ? BlockId.Grass
-                              : y >= groundHeight - 3 ? BlockId.Dirt
-                              : BlockId.Stone;
+                    ushort id = y == groundHeight - 1 ? grass : y >= groundHeight - 3 ? dirt : stone;
                     World.SetRaw(new Vector3Int(x, y, z), new Voxel { blockA = id });
                 }
 
-                // Escalier de test : une demi-marche de plus à chaque colonne.
                 if (x < 20 || x >= 28 || z < 20 || z >= 26) continue;
 
+                // Escalier : une demi-hauteur de plus à chaque colonne.
                 int halves = x - 19;
                 for (int i = 0; i < halves / 2; i++)
-                    World.SetRaw(new Vector3Int(x, groundHeight + i, z), new Voxel { blockA = BlockId.Stone });
+                    World.SetRaw(new Vector3Int(x, groundHeight + i, z), new Voxel { blockA = stone });
                 if (halves % 2 == 1)
                     World.SetRaw(new Vector3Int(x, groundHeight + halves / 2, z),
-                                 new Voxel { blockA = BlockId.Stone, shape = CellShape.SplitY });
+                                 new Voxel { blockA = stone, shape = CellShape.SplitY });
             }
         }
 
@@ -84,7 +104,7 @@ namespace StardustFalls.Voxels
             }
         }
 
-        // Reconstruit le chunk modifié, et ses voisins si la cellule est au bord.
+        // Marque le chunk modifié, et les voisins dont une face touche la cellule.
         private void OnCellChanged(Vector3Int cell)
         {
             MarkDirty(cell);

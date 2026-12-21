@@ -1,12 +1,17 @@
+using StardustFalls.Controls;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace StardustFalls.Voxels
 {
-    /// <summary>Réglages graphiques du terrain. F1 : occlusion, F2 : liseré, F3 : biseau.</summary>
+    /// <summary>
+    /// Réglages graphiques du terrain, envoyés au shader comme valeurs globales.
+    /// Modifiables dans l'Inspector en jeu, ou avec les touches d'affichage.
+    /// </summary>
     public sealed class VoxelGraphics : MonoBehaviour
     {
-        [Header("Occlusion ambiante")]
+        [SerializeField] private InputService input;
+
+        [Header("Occlusion ambiante (ombres dans les creux)")]
         [SerializeField] private bool ambientOcclusion = true;
         [SerializeField, Range(0f, 1f)] private float aoStrength = 0.75f;
         [SerializeField, Range(0.5f, 3f)] private float aoContrast = 1.6f;
@@ -23,22 +28,19 @@ namespace StardustFalls.Voxels
 
         private void Start() => Apply();
 
-        // Appelée par Unity à chaque changement dans l'Inspector, même en jeu.
+        // Appelée à chaque changement dans l'Inspector, même pendant le jeu.
         private void OnValidate() => Apply();
 
         private void Update()
         {
-            Keyboard kb = Keyboard.current;
-            if (kb == null) return;
-
-            if (kb.f1Key.wasPressedThisFrame) ambientOcclusion = !ambientOcclusion;
-            if (kb.f2Key.wasPressedThisFrame) edgeHighlight = !edgeHighlight;
-            if (kb.f3Key.wasPressedThisFrame) bevel = !bevel;
-            if (kb.f1Key.wasPressedThisFrame || kb.f2Key.wasPressedThisFrame || kb.f3Key.wasPressedThisFrame)
-                Apply();
+            bool changed = false;
+            if (input.Pressed(GameAction.ToggleOcclusion)) { ambientOcclusion = !ambientOcclusion; changed = true; }
+            if (input.Pressed(GameAction.ToggleEdge)) { edgeHighlight = !edgeHighlight; changed = true; }
+            if (input.Pressed(GameAction.ToggleBevel)) { bevel = !bevel; changed = true; }
+            if (changed) Apply();
         }
 
-        // Les valeurs sont globales : tous les shaders qui les déclarent les lisent.
+        // Valeurs globales : tous les shaders qui les déclarent les lisent, 0 = effet coupé.
         private void Apply()
         {
             Shader.SetGlobalFloat("_VoxelAO", ambientOcclusion ? aoStrength : 0f);

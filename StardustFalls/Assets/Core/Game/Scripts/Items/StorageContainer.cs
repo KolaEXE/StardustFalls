@@ -3,8 +3,8 @@ using UnityEngine;
 namespace StardustFalls.Items
 {
     /// <summary>
-    /// À mettre sur un objet avec un collider (un coffre, une armoire...).
-    /// Le joueur l'ouvre en le visant et en appuyant sur E.
+    /// À mettre sur un objet avec un collider (coffre, armoire...).
+    /// Le joueur l'ouvre en le visant et en appuyant sur Interagir.
     /// </summary>
     public sealed class StorageContainer : MonoBehaviour
     {
@@ -18,6 +18,13 @@ namespace StardustFalls.Items
 
         private void Awake()
         {
+            if (database == null)
+            {
+                Debug.LogError("StorageContainer : le champ Database est vide.", this);
+                enabled = false;
+                return;
+            }
+
             database.Initialize();
             Inventory = new Inventory(rows * 9, database);
             foreach (ItemAmount start in startingItems)

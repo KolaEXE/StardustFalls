@@ -9,7 +9,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1c1537fa615424448bfda9ad86f16baa, type: 3}
+  m_Script: {fileID: 11500000, guid: 93ce9747ac6a5a248a319fb8c857b084, type: 3}
   m_Name: _ItemDatabase
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Items.ItemDatabase
   items:

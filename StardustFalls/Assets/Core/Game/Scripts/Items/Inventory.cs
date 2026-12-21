@@ -5,14 +5,18 @@ using UnityEngine;
 namespace StardustFalls.Items
 {
     /// <summary>
-    /// Une liste de cases. Sert au joueur comme aux coffres.
-    /// Du C# pur : aucune dépendance à la scène, donc facile à envoyer sur le réseau.
+    /// Une liste de cases : sert au joueur comme aux coffres.
+    /// C# pur, sans lien avec la scène : facile à tester, à enregistrer et à envoyer sur le réseau.
     /// </summary>
     public sealed class Inventory
     {
+        private const byte SaveVersion = 2;
+        private const int MaxSize = 1024; // garde-fou contre des données corrompues
+
         private readonly ItemStack[] slots;
         private readonly ItemDatabase database;
 
+        /// <summary>Déclenché après chaque modification.</summary>
         public event Action Changed;
         public int Size => slots.Length;
 
@@ -138,29 +142,40 @@ namespace StardustFalls.Items
         private static ItemStack Remaining(ItemStack s, int removed) =>
             s.count - removed <= 0 ? default : new ItemStack(s.itemId, s.count - removed);
 
-        // Pour la sauvegarde et le réseau.
+        // ------------------------------------------------------------ sauvegarde et réseau
+
+        /// <summary>Écrit les cases avec la clé texte de chaque objet : les numéros de travail ne sont jamais enregistrés.</summary>
         public void Write(BinaryWriter writer)
         {
-            writer.Write((byte)1); // version
+            writer.Write(SaveVersion);
             writer.Write(slots.Length);
             foreach (ItemStack s in slots)
             {
-                writer.Write(s.itemId);
-                writer.Write(s.count);
+                writer.Write(s.IsEmpty ? string.Empty : database.KeyOf(s.itemId) ?? string.Empty);
+                writer.Write(s.IsEmpty ? 0 : s.count);
             }
         }
 
-        /// <summary>Lit tout avant d'appliquer : des données abîmées ne modifient rien.</summary>
+        /// <summary>
+        /// Lit des cases. Tout est lu avant d'être appliqué : des données abîmées ne modifient rien.
+        /// Un objet inconnu (mod retiré) donne une case vide ; une quantité absurde est ramenée à la pile maximale.
+        /// </summary>
         public void Read(BinaryReader reader)
         {
             int version = reader.ReadByte();
-            if (version != 1) throw new InvalidDataException($"Version {version} non gérée.");
+            if (version != SaveVersion) throw new InvalidDataException($"Version {version} non gérée.");
+
             int size = reader.ReadInt32();
-            if (size != slots.Length) throw new InvalidDataException($"{size} cases, attendu {slots.Length}.");
+            if (size != slots.Length || size > MaxSize)
+                throw new InvalidDataException($"{size} cases, attendu {slots.Length}.");
 
             var temp = new ItemStack[size];
             for (int i = 0; i < size; i++)
-                temp[i] = new ItemStack(reader.ReadUInt16(), reader.ReadInt32());
+            {
+                ushort id = database.IdOf(reader.ReadString());
+                int count = reader.ReadInt32();
+                if (id != 0 && count > 0) temp[i] = new ItemStack(id, Mathf.Min(count, database.MaxStack(id)));
+            }
 
             Array.Copy(temp, slots, size);
             Changed?.Invoke();

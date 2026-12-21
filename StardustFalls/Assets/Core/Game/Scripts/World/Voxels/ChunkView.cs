@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace StardustFalls.Voxels
 {
-    /// <summary>Affichage et collision d'un chunk.</summary>
+    /// <summary>L'affichage et la collision d'un chunk : un mesh, un renderer, un collider.</summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider))]
     public sealed class ChunkView : MonoBehaviour
     {
@@ -23,18 +23,19 @@ namespace StardustFalls.Voxels
             GetComponent<MeshFilter>().sharedMesh = mesh;
             GetComponent<MeshRenderer>().sharedMaterial = material;
 
+            // Préparation de collision allégée : le mesh change souvent.
             meshCollider = GetComponent<MeshCollider>();
-            // Préparation de collision allégée, car le mesh change souvent.
             meshCollider.cookingOptions = MeshColliderCookingOptions.UseFastMidphase
                                           | MeshColliderCookingOptions.WeldColocatedVertices;
         }
 
+        /// <summary>Reconstruit le mesh depuis les données, puis la collision.</summary>
         public void Rebuild(ChunkMesher mesher)
         {
             mesher.Build(world, coord, mesh);
 
             using var scope = ColliderMarker.Auto();
-            meshCollider.sharedMesh = null; // force la mise à jour de la collision
+            meshCollider.sharedMesh = null; // force Unity à recalculer la collision
             if (mesh.vertexCount > 0) meshCollider.sharedMesh = mesh;
         }
 

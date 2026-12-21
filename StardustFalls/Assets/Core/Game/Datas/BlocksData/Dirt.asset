@@ -9,11 +9,12 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1def772e85ab5e241b3b7c66dd735d27, type: 3}
+  m_Script: {fileID: 11500000, guid: 59a9662ed9ec731418417bee67e8fd3f, type: 3}
   m_Name: Dirt
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Voxels.BlockData
+  key: stardust:dirt
   id: 1
   top: {fileID: 2800000, guid: db0beba64910e6743a20c0d675994fa5, type: 3}
   side: {fileID: 2800000, guid: db0beba64910e6743a20c0d675994fa5, type: 3}
   bottom: {fileID: 2800000, guid: db0beba64910e6743a20c0d675994fa5, type: 3}
-  placeholderColor: {r: 0.1981132, g: 0.1485849, b: 0.1485849, a: 1}
+  placeholderColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}

@@ -1,33 +1,33 @@
+using StardustFalls.Controls;
 using StardustFalls.Items;
 using StardustFalls.Networking;
 using StardustFalls.Voxels;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace StardustFalls.Player
 {
-    /// <summary>Vise au centre de l'écran, casse et pose. À mettre sur la caméra.</summary>
+    /// <summary>
+    /// Vise au centre de l'écran, puis casse ou pose des blocs.
+    /// Affiche le contour du bloc visé et une préversion de la dalle à poser. À mettre sur la caméra.
+    /// </summary>
     [RequireComponent(typeof(Camera))]
     public sealed class BlockInteractor : MonoBehaviour
     {
+        [SerializeField] private InputService input;
         [SerializeField] private VoxelWorldBehaviour world;
         [SerializeField] private WorldNetwork worldNet;
         [SerializeField] private PlayerInventory inventory;
         [SerializeField] private PauseMenu pause;
-        [SerializeField] private Transform player; // branché par PlayerNetwork
+        [SerializeField] private Transform player; // donné par SetPlayer
         [SerializeField] private float reach = 4f;
         [SerializeField] private Texture2D crosshair; // vide = un simple +
         [SerializeField] private float crosshairSize = 24f;
         [SerializeField] private Shader previewShader; // BlockPreview.shader
 
-        private Camera cam;
-        private int mode; // 0 = bloc entier, 1 à 6 = orientations de dalle
-        private Transform preview;
-        private Material previewMaterial;
-        private LineRenderer outline;
-        private Material outlineMaterial;
+        private const int IgnoreRaycastLayer = 2;
 
-        private readonly (string name, CellShape shape, int part)[] Modes =
+        // Les formes que la touche "forme" fait défiler.
+        private readonly (string name, CellShape shape, int part)[] modes =
         {
             ("bloc entier", CellShape.Full, 0),
             ("dalle en bas", CellShape.SplitY, 0),
@@ -38,17 +38,25 @@ namespace StardustFalls.Player
             ("dalle verticale -X", CellShape.SplitX, 0),
         };
 
-        // Parcours des arêtes d'une boîte.
-        private static readonly int[] Path = { 0,1,2,3,0,4,5,1,5,6,2,6,7,3,7,4 };
+        // Ordre des 8 coins pour tracer les 12 arêtes d'une boîte d'un seul trait.
+        private static readonly int[] OutlinePath = { 0,1,2,3,0,4,5,1,5,6,2,6,7,3,7,4 };
+
+        private Camera cam;
+        private int mode;
+        private Transform preview;
+        private Material previewMaterial;
+        private LineRenderer outline;
+        private Material outlineMaterial;
+        private string label = "";
+        private int labelMode = -1, labelVersion = -1;
 
         public void SetPlayer(Transform t) => player = t;
 
         private void Awake()
         {
-            // On vérifie les champs de l'Inspector : un message clair vaut mieux qu'un plantage.
-            bool ok = Require(world != null, "World") & Require(worldNet != null, "World Net")
-                    & Require(inventory != null, "Inventory") & Require(pause != null, "Pause")
-                    & Require(previewShader != null, "Preview Shader");
+            bool ok = Require(input != null, "Input") & Require(world != null, "World")
+                    & Require(worldNet != null, "World Net") & Require(inventory != null, "Inventory")
+                    & Require(pause != null, "Pause") & Require(previewShader != null, "Preview Shader");
             if (!ok)
             {
                 enabled = false;
@@ -61,12 +69,13 @@ namespace StardustFalls.Player
             outlineMaterial = new Material(previewShader) { color = Color.black };
             outline.sharedMaterial = outlineMaterial;
             outline.widthMultiplier = 0.015f;
-            outline.positionCount = Path.Length;
+            outline.positionCount = OutlinePath.Length;
 
+            // La préversion est un cube transparent, sans collider pour ne pas gêner la visée.
             GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cube.name = "BlockPreview";
-            cube.layer = 2;
-            DestroyImmediate(cube.GetComponent<Collider>()); // la visée doit la traverser
+            cube.layer = IgnoreRaycastLayer;
+            DestroyImmediate(cube.GetComponent<Collider>());
             previewMaterial = new Material(previewShader);
             cube.GetComponent<MeshRenderer>().sharedMaterial = previewMaterial;
             preview = cube.transform;
@@ -87,13 +96,9 @@ namespace StardustFalls.Player
                 return;
             }
 
-            Keyboard kb = Keyboard.current;
-            Mouse mouse = Mouse.current;
-            Gamepad pad = Gamepad.current;
-            if ((kb?.rKey.wasPressedThisFrame ?? false) || (pad?.buttonWest.wasPressedThisFrame ?? false))
-                mode = (mode + 1) % Modes.Length;
+            if (input.Pressed(GameAction.CycleShape)) mode = (mode + 1) % modes.Length;
 
-            // On ne vise que le terrain : un coffre ou un autre objet ne se casse pas.
+            // On ne vise que le terrain : un coffre ou un joueur ne se casse pas.
             Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f));
             bool found = Physics.Raycast(ray, out RaycastHit hit, 20f)
                          && hit.collider.TryGetComponent(out ChunkView _)
@@ -106,6 +111,7 @@ namespace StardustFalls.Player
             Vector3 point = world.transform.InverseTransformPoint(hit.point);
             Vector3 normal = world.transform.InverseTransformDirection(hit.normal);
 
+            // Le bloc visé : on entre un peu dans la surface touchée.
             Vector3 inside = point - normal * 0.01f;
             Vector3Int target = Vector3Int.FloorToInt(inside);
             Voxel voxel = world.World.Get(target);
@@ -113,70 +119,63 @@ namespace StardustFalls.Player
                 ? 0 : (inside[(int)voxel.shape - 1] - target[(int)voxel.shape - 1] >= 0.5f ? 1 : 0);
             DrawOutline(target, voxel.shape, targetPart);
 
-            // Le bloc à poser dépend de la case choisie dans la barre.
+            bool breakPressed = input.Pressed(GameAction.BreakBlock);
+            bool placePressed = input.Pressed(GameAction.PlaceBlock);
+
+            // Le calcul de pose (avec un test physique) n'est fait que s'il sert : préversion ou clic.
             bool hasBlock = inventory.TryGetBlockToPlace(out ushort blockId);
             EditRequest placement = default;
-            bool canPlace = hasBlock && GetPlacement(point, normal, blockId, out placement);
+            bool canPlace = false;
+            if (hasBlock && (mode != 0 || placePressed))
+                canPlace = TryGetPlacement(point, normal, blockId, out placement);
             if (hasBlock && mode != 0) ShowPreview(placement, canPlace);
 
-            if (Cursor.lockState != CursorLockMode.Locked) return;
-
-            if ((mouse?.leftButton.wasPressedThisFrame ?? false)
-                || (pad?.rightTrigger.wasPressedThisFrame ?? false))
+            if (breakPressed)
             {
                 ushort brokenId = voxel.shape == CellShape.Full ? voxel.blockA : voxel.Part(targetPart);
                 if (worldNet.Request(new EditRequest(target, BlockId.Air, voxel.shape, targetPart)))
                     inventory.OnBlockBroken(brokenId);
             }
-            else if ((mouse?.rightButton.wasPressedThisFrame ?? false)
-                     || (pad?.leftTrigger.wasPressedThisFrame ?? false))
-            {
-                if (canPlace && worldNet.Request(placement)) inventory.OnBlockPlaced();
-            }
+            else if (placePressed && canPlace && worldNet.Request(placement))
+                inventory.OnBlockPlaced();
         }
 
-        // La demande de pose : dans quelle cellule, avec quelle forme.
-        private EditRequest BuildRequest(Vector3 point, Vector3 normal, ushort blockId)
+        // Où irait le bloc, et a-t-on le droit de l'y mettre ?
+        private bool TryGetPlacement(Vector3 point, Vector3 normal, ushort blockId, out EditRequest request)
         {
+            // La cellule devant la face visée.
             Vector3Int cell = Vector3Int.FloorToInt(point + normal * 0.01f);
             Voxel existing = world.World.Get(cell);
-            (_, CellShape shape, int part) = Modes[mode];
+            (_, CellShape shape, int part) = modes[mode];
 
-            // Cellule à moitié remplie : une dalle prend la moitié libre.
+            // Cellule déjà à moitié remplie : une dalle prend la moitié libre.
             bool half = !existing.IsEmpty && existing.shape != CellShape.Full;
             if (mode != 0 && half)
             {
                 shape = existing.shape;
                 part = existing.blockA == BlockId.Air ? 0 : 1;
             }
-            return new EditRequest(cell, blockId, shape, part);
-        }
-
-        // A-t-on le droit de poser ici ?
-        private bool GetPlacement(Vector3 point, Vector3 normal, ushort blockId, out EditRequest request)
-        {
-            request = BuildRequest(point, normal, blockId);
-            Voxel existing = world.World.Get(request.Cell);
-            bool half = !existing.IsEmpty && existing.shape != CellShape.Full;
+            request = new EditRequest(cell, blockId, shape, part);
 
             bool free = existing.IsEmpty
-                        || (half && existing.shape == request.Shape && existing.Part(request.Part) == BlockId.Air);
-            if (!free || !world.World.Contains(request.Cell)) return false;
+                        || (half && existing.shape == shape && existing.Part(part) == BlockId.Air);
+            if (!free || !world.World.Contains(cell)) return false;
 
             // Interdit de poser un bloc dans le joueur.
-            Voxel.GetBox(request.Shape, request.Part, out Vector3 min, out Vector3 size);
-            Vector3 center = world.transform.TransformPoint((Vector3)request.Cell + min + size * 0.5f);
-            return !Physics.CheckBox(center, size * 0.48f, world.transform.rotation, 1 << 2,
-                                     QueryTriggerInteraction.Ignore);
+            Voxel.GetBox(shape, part, out Vector3 min, out Vector3 size);
+            Vector3 center = world.transform.TransformPoint((Vector3)cell + min + size * 0.5f);
+            return !Physics.CheckBox(center, size * 0.48f, world.transform.rotation,
+                                     1 << IgnoreRaycastLayer, QueryTriggerInteraction.Ignore);
         }
 
+        // Cube transparent : blanc si la pose est possible, rouge sinon.
         private void ShowPreview(in EditRequest request, bool valid)
         {
             Voxel.GetBox(request.Shape, request.Part, out Vector3 min, out Vector3 size);
             preview.SetPositionAndRotation(
                 world.transform.TransformPoint((Vector3)request.Cell + min + size * 0.5f),
                 world.transform.rotation);
-            preview.localScale = size * 0.995f;
+            preview.localScale = size * 0.995f; // un peu plus petit pour éviter le scintillement
             previewMaterial.color = valid ? new Color(1f, 1f, 1f, 0.35f) : new Color(1f, 0.2f, 0.2f, 0.35f);
             preview.gameObject.SetActive(true);
         }
@@ -184,11 +183,11 @@ namespace StardustFalls.Player
         private void DrawOutline(Vector3Int cell, CellShape shape, int part)
         {
             Voxel.GetBox(shape, part, out Vector3 min, out Vector3 size);
-            for (int i = 0; i < Path.Length; i++)
+            for (int i = 0; i < OutlinePath.Length; i++)
             {
-                int k = Path[i];
+                int k = OutlinePath[i];
                 var corner = new Vector3(
-                    k == 1 || k == 2 || k == 5 || k == 6 ? 1.005f : -0.005f,
+                    k == 1 || k == 2 || k == 5 || k == 6 ? 1.005f : -0.005f, // légèrement au-delà
                     k >= 4 ? 1.005f : -0.005f,
                     k == 2 || k == 3 || k == 6 || k == 7 ? 1.005f : -0.005f);
                 outline.SetPosition(i, world.transform.TransformPoint(
@@ -198,14 +197,22 @@ namespace StardustFalls.Player
 
         private void OnGUI()
         {
-            if (pause.IsPaused) return;
+            if (pause.IsPaused || Event.current.type != EventType.Repaint) return;
+
             float cx = Screen.width / 2f, cy = Screen.height / 2f, s = crosshairSize;
             if (crosshair != null)
                 GUI.DrawTexture(new Rect(cx - s / 2f, cy - s / 2f, s, s), crosshair);
             else
                 GUI.Label(new Rect(cx - 4, cy - 11, 20, 20), "+");
 
-            GUI.Label(new Rect(10, 10, 300, 20), $"{Modes[mode].name} (R)");
+            // Le texte n'est recalculé que si la forme ou les touches ont changé.
+            if (labelMode != mode || labelVersion != input.Version)
+            {
+                labelMode = mode;
+                labelVersion = input.Version;
+                label = $"{modes[mode].name}  [{input.Display(GameAction.CycleShape, InputService.KeyboardSlot)}]";
+            }
+            GUI.Label(new Rect(10, 10, 300, 20), label);
         }
 
         private void OnDestroy()

@@ -119,6 +119,53 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &60478141
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 60478142}
+  - component: {fileID: 60478143}
+  m_Layer: 0
+  m_Name: Input
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &60478142
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 60478141}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &60478143
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 60478141}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9907097ccc7cc6a45a6e2660df073bd9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Controls.InputService
+  mouseSensitivity: 0.1
+  stickSpeed: 150
+  invertY: 0
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -207,13 +254,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.30070576, y: 0, z: 0, w: 0.953717}
-  m_LocalPosition: {x: 16, y: 20, z: -8}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 35, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &330585547
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -270,6 +317,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a633e6665e7c2b64586bea44d664cda7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Player.BlockInteractor
+  input: {fileID: 60478143}
   world: {fileID: 2045971792}
   worldNet: {fileID: 1541618982}
   inventory: {fileID: 369459181}
@@ -291,13 +339,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 932c8c6c38824d541aca803929daff9b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Player.ThirdPersonCamera
+  input: {fileID: 60478143}
   pause: {fileID: 736576232}
   target: {fileID: 0}
   distance: 4.5
   height: 1.7
   shoulder: 0.6
-  mouseSensitivity: 0.1
-  stickSpeed: 150
 --- !u!1 &369459179
 GameObject:
   m_ObjectHideFlags: 0
@@ -328,6 +375,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 939a79432a19ff746a56217e63aa989e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Items.InventoryUI
+  input: {fileID: 60478143}
   playerInventory: {fileID: 369459181}
   pause: {fileID: 736576232}
   player: {fileID: 0}
@@ -344,8 +392,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 70bfce2b0cb16954299c4ca2c42e3de2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Items.PlayerInventory
-  database: {fileID: 11400000, guid: c769a35c48ac7cd40ba47c64dfdc7763, type: 2}
+  input: {fileID: 60478143}
   pause: {fileID: 736576232}
+  database: {fileID: 11400000, guid: c769a35c48ac7cd40ba47c64dfdc7763, type: 2}
   creative: 1
   startingItems:
   - item: {fileID: 11400000, guid: ab92ad7ee23985046b66abafb89905a7, type: 2}
@@ -666,8 +715,9 @@ GameObject:
   m_Component:
   - component: {fileID: 736576233}
   - component: {fileID: 736576232}
+  - component: {fileID: 736576234}
   m_Layer: 0
-  m_Name: Pause
+  m_Name: UI
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -685,6 +735,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1e177c45843edc245944da61eb2463ab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Player.PauseMenu
+  input: {fileID: 60478143}
+  keyBindings: {fileID: 736576234}
   startPaused: 1
 --- !u!4 &736576233
 Transform:
@@ -701,6 +753,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &736576234
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 736576231}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b08f11662738fcb4ebf13426185d4dc9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Controls.KeyBindingsUI
+  input: {fileID: 60478143}
+  pause: {fileID: 736576232}
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -753,6 +819,53 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1097575065
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1097575067}
+  - component: {fileID: 1097575066}
+  m_Layer: 0
+  m_Name: Mods
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1097575066
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1097575065}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e5c820ec430b48a4fbcb897d921ba943, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Content.ModLoader
+  blocks: {fileID: 11400000, guid: 935bdd92e5a9176488b286c65b3dd2b7, type: 2}
+  items: {fileID: 11400000, guid: c769a35c48ac7cd40ba47c64dfdc7763, type: 2}
+  enableMods: 1
+--- !u!4 &1097575067
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1097575065}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1541618981
 GameObject:
   m_ObjectHideFlags: 0
@@ -788,6 +901,8 @@ MonoBehaviour:
   _networkObjectCache: {fileID: 0}
   world: {fileID: 2045971792}
   save: {fileID: 1619737041}
+  maxEditDistance: 8
+  maxEditsPerSecond: 30
 --- !u!114 &1541618983
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -889,8 +1004,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f9824fb4ae75b3644a278e5e3687e6ab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Saving.SaveSystem
+  input: {fileID: 60478143}
   world: {fileID: 2045971792}
-  worldName: MaFerme1
+  worldName: Test
   autoSaveMinutes: 5
   autoBackupsKept: 10
 --- !u!4 &1619737042
@@ -1058,6 +1174,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 740e1d9ef322cb2449a3b7159b6d773b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Voxels.VoxelGraphics
+  input: {fileID: 60478143}
   ambientOcclusion: 1
   aoStrength: 0.75
   aoContrast: 1.5
@@ -1216,3 +1333,5 @@ SceneRoots:
   - {fileID: 1541618984}
   - {fileID: 2131295960}
   - {fileID: 369459182}
+  - {fileID: 60478142}
+  - {fileID: 1097575067}

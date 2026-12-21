@@ -1,18 +1,21 @@
-using System;
+using StardustFalls.Controls;
 using StardustFalls.Player;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace StardustFalls.Items
 {
-    /// <summary>L'inventaire du joueur local et sa barre d'accès rapide (les 9 premières cases).</summary>
+    /// <summary>
+    /// L'inventaire du joueur local : 36 cases, dont les 9 premières forment la barre d'objets.
+    /// Gère la case choisie, et fait le lien entre les blocs (poser, casser) et les objets.
+    /// </summary>
     public sealed class PlayerInventory : MonoBehaviour
     {
         public const int HotbarSize = 9;
         private const int Rows = 4; // 1 rangée de barre + 3 rangées de sac
 
-        [SerializeField] private ItemDatabase database;
+        [SerializeField] private InputService input;
         [SerializeField] private PauseMenu pause;
+        [SerializeField] private ItemDatabase database;
         [Tooltip("Créatif : poser ne consomme rien et casser ne donne rien.")]
         [SerializeField] private bool creative = true;
         [SerializeField] private ItemAmount[] startingItems;
@@ -24,9 +27,9 @@ namespace StardustFalls.Items
 
         private void Awake()
         {
-            if (database == null || pause == null)
+            if (input == null || pause == null || database == null)
             {
-                Debug.LogError("PlayerInventory : remplis les champs Database et Pause dans l'Inspector.", this);
+                Debug.LogError("PlayerInventory : remplis les champs Input, Pause et Database.", this);
                 enabled = false;
                 return;
             }
@@ -41,27 +44,14 @@ namespace StardustFalls.Items
         {
             if (pause.IsPaused) return;
 
-            // Touches 1 à 9 : choisit la case de la barre.
-            Keyboard kb = Keyboard.current;
-            if (kb != null)
-                for (int i = 0; i < HotbarSize; i++)
-                    if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame)
-                        Selected = i;
+            int slot = input.HotbarSlotPressed();
+            if (slot >= 0) Selected = slot;
 
-            // Molette et croix directionnelle : case précédente ou suivante.
-            int step = 0;
-            Mouse mouse = Mouse.current;
-            if (mouse != null) step = -Math.Sign(mouse.scroll.ReadValue().y);
-            Gamepad pad = Gamepad.current;
-            if (pad != null)
-            {
-                if (pad.dpad.right.wasPressedThisFrame) step = 1;
-                if (pad.dpad.left.wasPressedThisFrame) step = -1;
-            }
+            int step = input.HotbarStep();
             if (step != 0) Selected = (Selected + step + HotbarSize) % HotbarSize;
         }
 
-        /// <summary>Le bloc que la case choisie permettrait de poser, s'il y en a un.</summary>
+        /// <summary>Le bloc que la case choisie permet de poser, s'il y en a un.</summary>
         public bool TryGetBlockToPlace(out ushort blockId)
         {
             blockId = 0;
@@ -75,13 +65,13 @@ namespace StardustFalls.Items
             return true;
         }
 
-        /// <summary>À appeler quand un bloc vient d'être posé.</summary>
+        /// <summary>À appeler après la pose d'un bloc : consomme un objet (sauf en créatif).</summary>
         public void OnBlockPlaced()
         {
             if (Inventory != null && !creative) Inventory.RemoveAt(Selected, 1);
         }
 
-        /// <summary>À appeler quand un bloc vient d'être cassé : l'objet va dans l'inventaire.</summary>
+        /// <summary>À appeler après la casse d'un bloc : l'objet correspondant entre dans l'inventaire.</summary>
         public void OnBlockBroken(ushort blockId)
         {
             if (Inventory == null || creative) return;

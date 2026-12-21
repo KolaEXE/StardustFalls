@@ -1,52 +1,53 @@
+using StardustFalls.Controls;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace StardustFalls.Player
 {
     /// <summary>
-    /// Libère la souris et bloque le joueur : soit par le menu pause (Échap),
-    /// soit par une fenêtre ouverte (inventaire). Le reste du jeu lit IsPaused.
+    /// Gère la souris et le blocage du joueur. Deux causes de pause :
+    /// le menu pause, ou une fenêtre ouverte (inventaire, touches).
+    /// Le reste du jeu lit IsPaused avant d'agir.
     /// </summary>
     public sealed class PauseMenu : MonoBehaviour
     {
+        [SerializeField] private InputService input;
+        [SerializeField] private KeyBindingsUI keyBindings;
         [SerializeField] private bool startPaused = true;
 
         private bool menuOpen;
-        private int uiOpen; // nombre de fenêtres ouvertes
+        private int openWindows;
 
         public bool IsMenuOpen => menuOpen;
-        public bool IsPaused => menuOpen || uiOpen > 0;
+        public bool IsPaused => menuOpen || openWindows > 0;
 
         private void Start()
         {
             menuOpen = startPaused;
-            Refresh();
+            RefreshCursor();
         }
 
         private void Update()
         {
-            Keyboard kb = Keyboard.current;
-            // Quand une fenêtre est ouverte, c'est elle qui gère Échap.
-            if (kb != null && kb.escapeKey.wasPressedThisFrame && uiOpen == 0)
-            {
-                menuOpen = !menuOpen;
-                Refresh();
-            }
+            // Quand une fenêtre est ouverte, c'est elle qui gère la touche Pause.
+            if (openWindows > 0 || !input.Pressed(GameAction.Pause)) return;
+            menuOpen = !menuOpen;
+            RefreshCursor();
         }
 
+        /// <summary>Une fenêtre s'ouvre : la souris est libérée et le joueur bloqué.</summary>
         public void OpenUi()
         {
-            uiOpen++;
-            Refresh();
+            openWindows++;
+            RefreshCursor();
         }
 
         public void CloseUi()
         {
-            uiOpen = Mathf.Max(0, uiOpen - 1);
-            Refresh();
+            openWindows = Mathf.Max(0, openWindows - 1);
+            RefreshCursor();
         }
 
-        private void Refresh()
+        private void RefreshCursor()
         {
             Cursor.lockState = IsPaused ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = IsPaused;
@@ -54,16 +55,19 @@ namespace StardustFalls.Player
 
         private void OnGUI()
         {
-            if (!menuOpen) return;
+            // Le menu se cache derrière les fenêtres qu'il ouvre.
+            if (!menuOpen || openWindows > 0) return;
 
-            float x = Screen.width / 2f - 100f, y = Screen.height / 2f - 50f;
-            GUI.Box(new Rect(x - 10, y - 30, 220, 130), "Pause");
-            if (GUI.Button(new Rect(x, y, 200, 40), "Reprendre"))
+            float x = Screen.width / 2f - 100f, y = Screen.height / 2f - 75f;
+            GUI.Box(new Rect(x - 10f, y - 30f, 220f, 190f), "Pause");
+
+            if (GUI.Button(new Rect(x, y, 200f, 40f), "Reprendre"))
             {
                 menuOpen = false;
-                Refresh();
+                RefreshCursor();
             }
-            if (GUI.Button(new Rect(x, y + 50, 200, 40), "Quitter"))
+            if (GUI.Button(new Rect(x, y + 50f, 200f, 40f), "Touches")) keyBindings.Open();
+            if (GUI.Button(new Rect(x, y + 100f, 200f, 40f), "Quitter"))
             {
 #if UNITY_EDITOR
                 UnityEditor.EditorApplication.isPlaying = false;

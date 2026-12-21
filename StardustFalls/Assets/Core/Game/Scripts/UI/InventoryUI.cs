@@ -1,51 +1,58 @@
+using StardustFalls.Controls;
 using StardustFalls.Player;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace StardustFalls.Items
 {
     /// <summary>
-    /// Barre d'accès rapide et fenêtre d'inventaire. Tab ou I : ouvrir/fermer.
-    /// E devant un coffre : l'ouvrir. Maj + clic : envoyer dans l'autre inventaire.
-    /// Interface provisoire en OnGUI : elle ne fait que lire et appeler Inventory.
+    /// Barre d'objets et fenêtre d'inventaire (avec un coffre ouvert si besoin).
+    /// Interface provisoire en OnGUI : elle lit Inventory et appelle ses méthodes, rien de plus,
+    /// ce qui permettra de la remplacer sans toucher à la logique.
+    /// Les clics de souris dans la fenêtre sont fixes : gauche = prendre/poser, droit = moitié/un seul,
+    /// Maj + gauche = envoyer dans l'autre inventaire.
     /// </summary>
     public sealed class InventoryUI : MonoBehaviour
     {
         private const float Slot = 52f, Gap = 4f, Pad = 12f, Header = 26f;
         private const int Columns = 9;
+        private const int CachedNumbers = 129;
 
+        [SerializeField] private InputService input;
         [SerializeField] private PlayerInventory playerInventory;
         [SerializeField] private PauseMenu pause;
-        [SerializeField] private Transform player; // branché par PlayerNetwork
+        [SerializeField] private Transform player; // donné par SetPlayer
         [SerializeField] private float reach = 4f;
 
         private bool open;
-        private StorageContainer storage;
-        private ItemStack held;            // la pile tenue par la souris
+        private StorageContainer storage; // le coffre ouvert, ou null
+        private bool opensStorage;        // vrai si la fenêtre a été ouverte sur un coffre
+        private ItemStack held;           // la pile tenue par la souris
         private ItemStack hoverStack;
         private bool hovering;
         private GUIStyle countStyle, titleStyle;
+        private readonly string[] numbers = new string[CachedNumbers]; // évite de recréer les textes à chaque frame
 
         public void SetPlayer(Transform t) => player = t;
 
+        private static float GridWidth => Columns * Slot + (Columns - 1) * Gap;
+
         private void Update()
         {
-            Keyboard kb = Keyboard.current;
-            if (kb == null) return;
+            // Le coffre ouvert a été détruit (par exemple cassé) : on ferme la fenêtre.
+            if (open && opensStorage && storage == null) Close();
 
-            if (kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
+            if (input.Pressed(GameAction.Inventory))
             {
                 if (open) Close();
                 else if (!pause.IsMenuOpen) Open(null);
             }
-            else if (kb.eKey.wasPressedThisFrame && !open && !pause.IsPaused) TryOpenStorage();
+            else if (!open && !pause.IsPaused && input.Pressed(GameAction.Interact)) TryOpenStorage();
         }
 
-        // Échap est lu ici, après PauseMenu, pour fermer la fenêtre sans ouvrir le menu.
+        // Lue ici, après PauseMenu.Update, pour fermer la fenêtre sans ouvrir le menu pause.
         private void LateUpdate()
         {
-            Keyboard kb = Keyboard.current;
-            if (open && kb != null && kb.escapeKey.wasPressedThisFrame) Close();
+            if (open && input.Pressed(GameAction.Pause)) Close();
         }
 
         private void TryOpenStorage()
@@ -65,6 +72,7 @@ namespace StardustFalls.Items
         {
             open = true;
             storage = container;
+            opensStorage = container != null;
             pause.OpenUi();
         }
 
@@ -72,18 +80,23 @@ namespace StardustFalls.Items
         {
             open = false;
             storage = null;
+            opensStorage = false;
             pause.CloseUi();
-            // La pile tenue reste tenue : rien n'est jamais perdu.
+            // La pile tenue le reste : rien n'est jamais perdu.
         }
 
-        // ---------------------------------------------------------------- dessin
+        // ------------------------------------------------------------ dessin
 
         private void OnGUI()
         {
             if (playerInventory == null || playerInventory.Inventory == null) return;
+
+            // On ne dessine que sur Repaint, et on ne traite les clics que sur MouseDown.
+            EventType type = Event.current.type;
+            if (type != EventType.Repaint && type != EventType.MouseDown) return;
             EnsureStyles();
 
-            // On dessine sur une grille de 1080 px de haut, mise à l'échelle de l'écran.
+            // Dessin sur une grille de 1080 px de haut, mise à l'échelle de l'écran.
             float s = Screen.height / 1080f;
             GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1f));
             float w = Screen.width / s, h = Screen.height / s;
@@ -93,7 +106,7 @@ namespace StardustFalls.Items
             else DrawSlots(playerInventory.Inventory, 0, Columns, (w - GridWidth) / 2f, h - Slot - 20f,
                            highlight: true, interactive: false);
 
-            if (Event.current.type != EventType.Repaint) return;
+            if (type != EventType.Repaint) return;
             if (open && !held.IsEmpty)
             {
                 Vector2 m = Event.current.mousePosition;
@@ -102,8 +115,7 @@ namespace StardustFalls.Items
             DrawTooltip();
         }
 
-        private static float GridWidth => Columns * Slot + (Columns - 1) * Gap;
-
+        // La fenêtre : coffre (si ouvert) en haut, sac au milieu, barre en bas, catalogue à droite.
         private void DrawWindow(float w, float h)
         {
             Inventory inv = playerInventory.Inventory;
@@ -127,14 +139,14 @@ namespace StardustFalls.Items
 
             Label("Inventaire", x0, y);
             y += Header;
-            DrawSlots(inv, Columns, 27, x0, y, false, true);          // le sac
+            DrawSlots(inv, Columns, 27, x0, y, false, true);   // le sac
             y += 3 * rowH + Gap * 3;
-            DrawSlots(inv, 0, Columns, x0, y, true, true);            // la barre
+            DrawSlots(inv, 0, Columns, x0, y, true, true);     // la barre
 
             if (playerInventory.Creative) DrawCatalog(x0 + GridWidth + Pad * 3, y0);
         }
 
-        // Dessine une grille de cases et gère les clics.
+        // Dessine une grille de cases, et gère les clics si interactive.
         private void DrawSlots(Inventory inv, int first, int count, float x, float y, bool highlight, bool interactive)
         {
             Event e = Event.current;
@@ -168,7 +180,7 @@ namespace StardustFalls.Items
             return playerInventory.Inventory;
         }
 
-        // Créatif : tous les objets, pour en prendre une pile. Cliquer avec une pile tenue la jette.
+        // Créatif : tous les objets, pour en prendre une pile. Cliquer avec une pile en main la jette.
         private void DrawCatalog(float x, float y)
         {
             var items = playerInventory.Database.All;
@@ -210,10 +222,18 @@ namespace StardustFalls.Items
             else Fill(inner, item.PlaceholderColor);
 
             if (!showCount || stack.count <= 1) return;
-            GUI.color = Color.black; // une ombre pour que le chiffre reste lisible
-            GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width - 4f, rect.height - 2f), stack.count.ToString(), countStyle);
+            string text = CountText(stack.count);
+            GUI.color = Color.black; // ombre portée pour que le chiffre reste lisible
+            GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width - 4f, rect.height - 2f), text, countStyle);
             GUI.color = Color.white;
-            GUI.Label(new Rect(rect.x, rect.y, rect.width - 4f, rect.height - 3f), stack.count.ToString(), countStyle);
+            GUI.Label(new Rect(rect.x, rect.y, rect.width - 4f, rect.height - 3f), text, countStyle);
+        }
+
+        // Les petits nombres sont mis en cache : pas de texte recréé à chaque frame.
+        private string CountText(int count)
+        {
+            if (count >= CachedNumbers) return count.ToString();
+            return numbers[count] ??= count.ToString();
         }
 
         private void DrawTooltip()

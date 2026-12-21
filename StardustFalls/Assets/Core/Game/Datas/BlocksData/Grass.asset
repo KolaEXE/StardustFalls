@@ -9,11 +9,12 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1def772e85ab5e241b3b7c66dd735d27, type: 3}
+  m_Script: {fileID: 11500000, guid: 59a9662ed9ec731418417bee67e8fd3f, type: 3}
   m_Name: Grass
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Voxels.BlockData
+  key: stardust:grass
   id: 2
   top: {fileID: 0}
   side: {fileID: 0}
   bottom: {fileID: 0}
-  placeholderColor: {r: 0.16470589, g: 0.29411766, b: 0.17850307, a: 1}
+  placeholderColor: {r: 0.10813458, g: 0.2830189, b: 0.11327824, a: 1}
