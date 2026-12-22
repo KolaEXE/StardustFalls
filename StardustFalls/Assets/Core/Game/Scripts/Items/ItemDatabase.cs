@@ -11,28 +11,45 @@ namespace StardustFalls.Items
     [CreateAssetMenu(menuName = "DataBase/ItemDatabase")]
     public sealed class ItemDatabase : ScriptableObject
     {
-        private const int FirstModId = 256; // le jeu de base utilise 1 à 255
-
         [SerializeField] private ItemData[] items;
 
         private readonly List<ItemData> ordered = new();
         private readonly Dictionary<ushort, ItemData> byId = new();
         private readonly Dictionary<string, ItemData> byKey = new();
-        private readonly Dictionary<ushort, ItemData> byBlock = new(); // numéro de bloc -> objet
+        private Dictionary<ushort, ItemData> byBlock; // numéro de bloc -> objet, construit au premier besoin
         private bool initialized;
 
         public IReadOnlyList<ItemData> All => ordered;
 
         // Le registre est reconstruit à chaque chargement : rien n'est gardé d'une partie à l'autre.
         private void OnEnable() => Clear();
-        private void OnValidate() { if (!Application.isPlaying) Clear(); } // pendant le jeu, on garde les mods chargés
+        private void OnValidate()
+        {
+            if (Application.isPlaying) return; // pendant le jeu, on garde les mods chargés
+            Clear();
+            CheckKeys();
+        }
+
+        // Dans l'éditeur : signale une clé invalide ou en double dès qu'on modifie la liste.
+        private void CheckKeys()
+        {
+            if (items == null) return;
+            var seen = new HashSet<string>();
+            foreach (ItemData item in items)
+            {
+                if (item == null) continue;
+                string key = item.Key;
+                if (!ContentKey.IsValid(key)) Debug.LogError($"Clé d'objet invalide « {key} » ({item.name}).", item);
+                else if (!seen.Add(key)) Debug.LogError($"Clé d'objet en double : {key} ({item.name}).", item);
+            }
+        }
 
         private void Clear()
         {
             ordered.Clear();
             byId.Clear();
             byKey.Clear();
-            byBlock.Clear();
+            byBlock = null;
             initialized = false;
         }
 
@@ -42,23 +59,17 @@ namespace StardustFalls.Items
             if (initialized) return;
             initialized = true;
 
+            if (items == null) return;
             foreach (ItemData item in items)
-            {
-                if (item == null) continue;
-                if (item.id == 0)
-                {
-                    Debug.LogError($"L'objet {item.name} doit avoir un numéro entre 1 et 255.", item);
-                    continue;
-                }
-                Register(item, autoId: false);
-            }
+                if (item != null) Register(item);
         }
 
         /// <summary>
-        /// Ajoute un objet. autoId : lui attribue le premier numéro libre (objets de mods).
-        /// Renvoie false, avec une erreur dans la console, si la clé ou le numéro est déjà pris.
+        /// Ajoute un objet et lui donne le numéro suivant (jeu de base d'abord, puis mods).
+        /// Renvoie false, avec une erreur dans la console, si la clé est invalide ou déjà prise.
+        /// Un objet et un bloc peuvent porter la même clé : ce sont deux registres séparés.
         /// </summary>
-        public bool Register(ItemData item, bool autoId)
+        public bool Register(ItemData item)
         {
             Initialize();
 
@@ -66,20 +77,14 @@ namespace StardustFalls.Items
             if (!ContentKey.IsValid(key)) return Fail($"Clé d'objet invalide « {key} ».", item);
             if (byKey.ContainsKey(key)) return Fail($"Clé d'objet en double : {key}.", item);
 
-            if (autoId)
-            {
-                int free = FirstModId;
-                while (byId.ContainsKey((ushort)free)) free++;
-                if (free >= ushort.MaxValue) return Fail("Plus de numéro libre pour les objets.", item);
-                item.id = (ushort)free;
-            }
-            else if (byId.ContainsKey(item.id))
-                return Fail($"Numéro d'objet {item.id} en double : {key}.", item);
+            int next = ordered.Count + 1; // 0 = case vide
+            if (next >= ushort.MaxValue) return Fail("Trop d'objets.", item);
+            item.id = (ushort)next;
 
             byId.Add(item.id, item);
             byKey.Add(key, item);
             ordered.Add(item);
-            if (item.block != null) byBlock.TryAdd(item.block.id, item);
+            byBlock = null; // à reconstruire
             return true;
         }
 
@@ -107,10 +112,17 @@ namespace StardustFalls.Items
             return byId.TryGetValue(id, out ItemData item) ? item.Key : null;
         }
 
-        /// <summary>L'objet qu'on obtient en cassant ce bloc.</summary>
+        /// <summary>L'objet qu'on obtient en cassant ce bloc. À utiliser en jeu, une fois les blocs enregistrés.</summary>
         public bool TryGetForBlock(ushort blockId, out ItemData item)
         {
             Initialize();
+            if (byBlock == null)
+            {
+                byBlock = new Dictionary<ushort, ItemData>();
+                foreach (ItemData candidate in ordered)
+                    if (candidate.block != null && candidate.block.id != 0)
+                        byBlock.TryAdd(candidate.block.id, candidate);
+            }
             return byBlock.TryGetValue(blockId, out item);
         }
 

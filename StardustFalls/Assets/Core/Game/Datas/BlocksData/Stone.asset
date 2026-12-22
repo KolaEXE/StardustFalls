@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Stone
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Voxels.BlockData
   key: stardust:stone
-  id: 3
+  id: 1
   top: {fileID: 0}
   side: {fileID: 0}
   bottom: {fileID: 0}

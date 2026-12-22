@@ -12,8 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7850e83ebadfb3c4f90d416806c9421a, type: 3}
   m_Name: Dirt
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Items.ItemData
-  key: stardust:dirt_i
-  id: 1
+  key: stardust:dirt
   displayName: Dirt
   icon: {fileID: 0}
   maxStack: 64

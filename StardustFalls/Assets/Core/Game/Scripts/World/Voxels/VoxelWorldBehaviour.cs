@@ -60,7 +60,8 @@ namespace StardustFalls.Voxels
             ushort stone = database.IdOf("stardust:stone");
             if (grass == BlockId.Air || dirt == BlockId.Air || stone == BlockId.Air)
             {
-                Debug.LogError("Terrain de test : il faut les blocs stardust:grass, stardust:dirt et stardust:stone.", this);
+                Debug.LogError("Terrain de test : il faut les blocs stardust:grass, stardust:dirt et stardust:stone. "
+                               + $"Blocs enregistrés : {database.DescribeKeys()}", this);
                 return;
             }
 

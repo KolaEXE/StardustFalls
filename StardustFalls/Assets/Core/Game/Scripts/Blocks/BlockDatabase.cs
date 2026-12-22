@@ -6,7 +6,7 @@ namespace StardustFalls.Voxels
 {
     /// <summary>
     /// Le registre de tous les blocs : ceux du jeu de base (assets) et ceux des mods.
-    /// Donne à chaque bloc un numéro de travail, et assemble toutes les textures dans un
+    /// Donne à chaque bloc un numéro de travail automatique, et assemble toutes les textures dans un
     /// seul Texture2DArray pour dessiner le terrain avec un seul matériau.
     /// </summary>
     [CreateAssetMenu(menuName = "DataBase/BlockDatabase")]
@@ -15,7 +15,6 @@ namespace StardustFalls.Voxels
         /// <summary>Nombre maximal de numéros. 3 couches par bloc : reste sous les 2048 couches d'un tableau.</summary>
         public const int MaxId = 640;
 
-        private const int FirstModId = 256; // le jeu de base utilise 1 à 255
         private const int Pixels = 24;      // largeur et hauteur d'une texture de face
 
         [SerializeField] private Shader shader;
@@ -30,9 +29,38 @@ namespace StardustFalls.Voxels
 
         public IReadOnlyList<BlockData> All => ordered;
 
+        /// <summary>Les clés enregistrées, pour les messages d'erreur.</summary>
+        public string DescribeKeys()
+        {
+            Initialize();
+            if (ordered.Count == 0) return "(aucun : la liste Blocks de la base de blocs est vide)";
+            var keys = new List<string>(ordered.Count);
+            foreach (BlockData block in ordered) keys.Add(block.Key);
+            return string.Join(", ", keys);
+        }
+
         // Le registre est reconstruit à chaque chargement : rien n'est gardé d'une partie à l'autre.
         private void OnEnable() => Clear();
-        private void OnValidate() { if (!Application.isPlaying) Clear(); } // pendant le jeu, on garde les mods chargés
+        private void OnValidate()
+        {
+            if (Application.isPlaying) return; // pendant le jeu, on garde les mods chargés
+            Clear();
+            CheckKeys();
+        }
+
+        // Dans l'éditeur : signale une clé invalide ou en double dès qu'on modifie la liste.
+        private void CheckKeys()
+        {
+            if (blocks == null) return;
+            var seen = new HashSet<string>();
+            foreach (BlockData block in blocks)
+            {
+                if (block == null) continue;
+                string key = block.Key;
+                if (!ContentKey.IsValid(key)) Debug.LogError($"Clé de bloc invalide « {key} » ({block.name}).", block);
+                else if (!seen.Add(key)) Debug.LogError($"Clé de bloc en double : {key} ({block.name}).", block);
+            }
+        }
 
         private void Clear()
         {
@@ -50,23 +78,17 @@ namespace StardustFalls.Voxels
             if (initialized) return;
             initialized = true;
 
+            if (blocks == null) return;
             foreach (BlockData block in blocks)
-            {
-                if (block == null) continue;
-                if (block.id == 0)
-                {
-                    Debug.LogError($"Le bloc {block.name} doit avoir un numéro entre 1 et 255.", block);
-                    continue;
-                }
-                Register(block, autoId: false);
-            }
+                if (block != null) Register(block);
         }
 
         /// <summary>
-        /// Ajoute un bloc. autoId : lui attribue le premier numéro libre (blocs de mods).
-        /// Renvoie false, avec une erreur dans la console, si la clé ou le numéro est déjà pris.
+        /// Ajoute un bloc et lui donne le numéro suivant. Les numéros suivent l'ordre d'enregistrement :
+        /// la liste du jeu de base d'abord, puis les mods.
+        /// Renvoie false, avec une erreur dans la console, si la clé est invalide ou déjà prise.
         /// </summary>
-        public bool Register(BlockData block, bool autoId)
+        public bool Register(BlockData block)
         {
             Initialize();
 
@@ -74,14 +96,9 @@ namespace StardustFalls.Voxels
             if (!ContentKey.IsValid(key)) return Fail($"Clé de bloc invalide « {key} ».", block);
             if (byKey.ContainsKey(key)) return Fail($"Clé de bloc en double : {key}.", block);
 
-            if (autoId)
-            {
-                int free = FirstFreeId();
-                if (free < 0) return Fail("Plus de numéro libre pour les blocs.", block);
-                block.id = (ushort)free;
-            }
-            else if (block.id >= MaxId || byId.ContainsKey(block.id))
-                return Fail($"Numéro de bloc {block.id} invalide ou en double : {key}.", block);
+            int next = ordered.Count + 1; // 0 est réservé à l'air
+            if (next >= MaxId) return Fail($"Trop de blocs (maximum {MaxId - 1}).", block);
+            block.id = (ushort)next;
 
             byId.Add(block.id, block);
             byKey.Add(key, block);
@@ -94,13 +111,6 @@ namespace StardustFalls.Voxels
         {
             Debug.LogError(message, context);
             return false;
-        }
-
-        private int FirstFreeId()
-        {
-            for (int id = FirstModId; id < MaxId; id++)
-                if (!byId.ContainsKey((ushort)id)) return id;
-            return -1;
         }
 
         // ------------------------------------------------------------ recherche

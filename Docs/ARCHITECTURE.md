@@ -7,7 +7,7 @@ Ce fichier est la référence du projet. À mettre à jour quand une décision c
 1. **Les données ne connaissent pas Unity.** Le monde (`VoxelWorld`), l'inventaire (`Inventory`) et la sérialisation sont du C# pur : testables, enregistrables, envoyables sur le réseau.
 2. **Une seule porte pour modifier le monde** : `VoxelWorld.TryApply(EditRequest)`. Tout le reste (joueur, réseau, mods, outils) passe par elle.
 3. **Une seule porte pour les touches** : `InputService`. Le code parle d'actions (`GameAction`), jamais de touches.
-4. **Le contenu est identifié par des clés texte** (`stardust:dirt`, `monmod:marbre`). Les numéros internes ne sont jamais enregistrés ni échangés sans vérification.
+4. **Le contenu est identifié par des clés texte** (`stardust:dirt`, `monmod:marbre`). Les numéros internes sont attribués automatiquement au lancement, jamais saisis ni enregistrés. Un bloc et un objet peuvent porter la même clé (registres séparés).
 5. **L'hôte décide, les clients demandent.** Chaque demande reçue est vérifiée (validité, portée, fréquence).
 6. **Un composant qui manque un champ le dit** (`Debug.LogError` avec le nom du champ), il ne plante pas.
 7. **Aucun champ statique modifiable** (règle Unity UAL0010). Pas de `Find` ni d'allocation dans `Update`.

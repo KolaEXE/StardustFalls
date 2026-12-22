@@ -12,8 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7850e83ebadfb3c4f90d416806c9421a, type: 3}
   m_Name: Grass
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Items.ItemData
-  key: stardust:grass_i
-  id: 2
+  key: stardust:grass
   displayName: Grass
   icon: {fileID: 0}
   maxStack: 64

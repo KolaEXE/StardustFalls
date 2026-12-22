@@ -118,12 +118,11 @@ namespace StardustFalls.Content
                 created.Add(block);
                 block.name = json.key;
                 block.key = json.key;
-                block.id = 0; // attribué par la base de blocs
                 block.placeholderColor = ParseColor(json.color);
                 block.top = LoadTexture(modFolder, json.top);
                 block.side = LoadTexture(modFolder, json.side);
                 block.bottom = LoadTexture(modFolder, json.bottom);
-                return blocks.Register(block, autoId: true);
+                return blocks.Register(block);
             }
             catch (Exception e)
             {
@@ -143,7 +142,6 @@ namespace StardustFalls.Content
                 created.Add(item);
                 item.name = json.key;
                 item.key = json.key;
-                item.id = 0; // attribué par la base d'objets
                 item.displayName = string.IsNullOrWhiteSpace(json.name) ? json.key : json.name;
                 item.maxStack = Mathf.Clamp(json.maxStack, 1, 999);
                 item.placeholderColor = ParseColor(json.color);
@@ -155,7 +153,7 @@ namespace StardustFalls.Content
                         throw new InvalidDataException($"bloc inconnu « {json.block} »");
                     item.block = block;
                 }
-                return items.Register(item, autoId: true);
+                return items.Register(item);
             }
             catch (Exception e)
             {

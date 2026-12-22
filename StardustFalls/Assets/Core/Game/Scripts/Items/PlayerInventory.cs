@@ -1,5 +1,6 @@
 using StardustFalls.Controls;
 using StardustFalls.Player;
+using StardustFalls.Voxels;
 using UnityEngine;
 
 namespace StardustFalls.Items
@@ -37,7 +38,13 @@ namespace StardustFalls.Items
             database.Initialize();
             Inventory = new Inventory(HotbarSize * Rows, database);
             foreach (ItemAmount start in startingItems)
-                if (start.item != null) Inventory.Add(start.item.id, Mathf.Max(1, start.count));
+            {
+                if (start.item == null) continue;
+                if (start.item.id == 0)
+                    Debug.LogWarning($"{start.item.name} n'est pas dans la base d'objets : ajoute-le à sa liste Items.", this);
+                else
+                    Inventory.Add(start.item.id, Mathf.Max(1, start.count));
+            }
         }
 
         private void Update()
@@ -58,8 +65,9 @@ namespace StardustFalls.Items
             if (Inventory == null) return false;
 
             ItemStack stack = Inventory.Get(Selected);
-            if (stack.IsEmpty || !database.TryGet(stack.itemId, out ItemData item) || item.block == null)
-                return false;
+            if (stack.IsEmpty || !database.TryGet(stack.itemId, out ItemData item)
+                || item.block == null || item.block.id == BlockId.Air)
+                return false; // pas un bloc, ou un bloc absent de la base de blocs
 
             blockId = item.block.id;
             return true;

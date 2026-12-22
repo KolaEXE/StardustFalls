@@ -1,3 +1,4 @@
+using System;
 using StardustFalls.Content;
 using UnityEngine;
 
@@ -10,13 +11,16 @@ namespace StardustFalls.Voxels
         [Tooltip("Identifiant texte, par exemple stardust:dirt. Vide = « stardust: » + nom de l'asset.")]
         public string key;
 
-        [Tooltip("Numéro du jeu de base (1 à 255), unique. Les mods reçoivent le leur automatiquement.")]
-        [Min(0)] public ushort id = 1;
-
         public Texture2D top;                       // dessus, 24 x 24
         public Texture2D side;                      // côtés, 24 x 24 (une image 24 x 12 est répétée)
         public Texture2D bottom;                    // dessous, 24 x 24
         public Color placeholderColor = Color.gray; // couleur utilisée si une texture manque
+
+        /// <summary>
+        /// Numéro de travail, attribué automatiquement par BlockDatabase au lancement.
+        /// Jamais saisi, jamais enregistré : les sauvegardes utilisent la clé.
+        /// </summary>
+        [NonSerialized] public ushort id;
 
         /// <summary>La clé effective : celle saisie, ou celle déduite du nom de l'asset.</summary>
         public string Key => string.IsNullOrWhiteSpace(key) ? ContentKey.FromAssetName(name) : key;

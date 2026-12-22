@@ -28,7 +28,13 @@ namespace StardustFalls.Items
             database.Initialize();
             Inventory = new Inventory(rows * 9, database);
             foreach (ItemAmount start in startingItems)
-                if (start.item != null) Inventory.Add(start.item.id, Mathf.Max(1, start.count));
+            {
+                if (start.item == null) continue;
+                if (start.item.id == 0)
+                    Debug.LogWarning($"{start.item.name} n'est pas dans la base d'objets : ajoute-le à sa liste Items.", this);
+                else
+                    Inventory.Add(start.item.id, Mathf.Max(1, start.count));
+            }
         }
     }
 }
