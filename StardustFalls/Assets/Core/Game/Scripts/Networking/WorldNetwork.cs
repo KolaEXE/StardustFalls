@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using FishNet.Connection;
 using FishNet.Object;
+using StardustFalls.Items;
 using StardustFalls.Saving;
 using StardustFalls.Voxels;
 using UnityEngine;
@@ -9,7 +10,8 @@ namespace StardustFalls.Networking
 {
     /// <summary>
     /// Synchronise la parcelle. À mettre sur un objet de la scène avec un NetworkObject.
-    /// L'hôte décide, les clients demandent : il vérifie chaque demande avant de l'appliquer.
+    /// L'hôte décide, les clients demandent : il vérifie chaque demande avant de l'appliquer,
+    /// et c'est lui qui retire l'objet posé ou donne l'objet du bloc cassé.
     /// Un joueur qui arrive reçoit la parcelle complète, puis seulement les modifications.
     /// </summary>
     public sealed class WorldNetwork : NetworkBehaviour
@@ -31,13 +33,15 @@ namespace StardustFalls.Networking
         /// <summary>
         /// Le seul point d'entrée des modifications du joueur. Renvoie true si elle est acceptée.
         /// Pour un client, la réponse de l'hôte n'est pas encore connue : on suppose que oui.
+        /// who : l'inventaire du joueur, dont la case choisie sert à poser.
         /// </summary>
-        public bool Request(in EditRequest r)
+        public bool Request(in EditRequest r, PlayerInventory who)
         {
-            if (!IsSpawned) return world.World.TryApply(r); // hors ligne
-            if (IsServerStarted) return ApplyOnServer(r.Cell.x, r.Cell.y, r.Cell.z, r.BlockId, (byte)r.Shape, r.Part);
+            if (!IsSpawned) return world.World.TryApply(r); // hors ligne : pas d'objets à gérer
+            if (IsServerStarted)
+                return ApplyOnServer(who, who.Selected, r.Cell.x, r.Cell.y, r.Cell.z, r.BlockId, (byte)r.Shape, r.Part);
 
-            EditServerRpc(r.Cell.x, r.Cell.y, r.Cell.z, r.BlockId, (byte)r.Shape, r.Part);
+            EditServerRpc(r.Cell.x, r.Cell.y, r.Cell.z, r.BlockId, (byte)r.Shape, r.Part, (byte)who.Selected);
             return true;
         }
 
@@ -57,25 +61,46 @@ namespace StardustFalls.Networking
         }
 
         // Applique la modification sur l'hôte, puis prévient tout le monde si elle est valide.
-        private bool ApplyOnServer(int x, int y, int z, ushort blockId, byte shape, byte part)
+        private bool ApplyOnServer(PlayerInventory who, int slot, int x, int y, int z,
+                                   ushort blockId, byte shape, byte part)
         {
-            var request = new EditRequest(new Vector3Int(x, y, z), blockId, (CellShape)shape, part);
-            if (!world.World.TryApply(request)) return false;
+            bool placing = blockId != BlockId.Air;
+
+            // Poser : le joueur doit avoir ce bloc dans la case annoncée (sauf en créatif).
+            if (placing && !who.Creative && (!who.TryGetBlockInSlot(slot, out ushort owned) || owned != blockId))
+                return false;
+
+            var cell = new Vector3Int(x, y, z);
+            ushort broken = BlockId.Air;
+            if (!placing)
+            {
+                Voxel v = world.World.Get(cell);
+                broken = v.shape == CellShape.Full ? v.blockA : v.Part(part);
+            }
+
+            if (!world.World.TryApply(new EditRequest(cell, blockId, (CellShape)shape, part))) return false;
+
+            if (placing) who.ConsumeSlot(slot);
+            else who.GiveBlockDrop(broken);
 
             EditObserversRpc(x, y, z, blockId, shape, part);
             return true;
         }
 
         [ServerRpc(RequireOwnership = false)]
-        private void EditServerRpc(int x, int y, int z, ushort blockId, byte shape, byte part,
+        private void EditServerRpc(int x, int y, int z, ushort blockId, byte shape, byte part, byte slot,
                                    NetworkConnection sender = null)
         {
-            if (sender == null || !IsAllowed(sender, new Vector3Int(x, y, z))) return;
-            ApplyOnServer(x, y, z, blockId, shape, part);
+            if (sender == null) return;
+            NetworkObject playerObject = sender.FirstObject;
+            if (playerObject == null || !playerObject.TryGetComponent(out PlayerInventory who)) return;
+            if (!IsAllowed(sender, playerObject, new Vector3Int(x, y, z))) return;
+
+            ApplyOnServer(who, slot, x, y, z, blockId, shape, part);
         }
 
         // Une demande venue d'un client est refusée si elle est trop fréquente ou trop loin de son joueur.
-        private bool IsAllowed(NetworkConnection sender, Vector3Int cell)
+        private bool IsAllowed(NetworkConnection sender, NetworkObject playerObject, Vector3Int cell)
         {
             float now = Time.unscaledTime;
             rates.TryGetValue(sender.ClientId, out RateWindow window);
@@ -84,11 +109,8 @@ namespace StardustFalls.Networking
             rates[sender.ClientId] = window;
             if (window.count > maxEditsPerSecond) return false;
 
-            NetworkObject player = sender.FirstObject;
-            if (player == null) return false;
-
             Vector3 center = world.transform.TransformPoint((Vector3)cell + Vector3.one * 0.5f);
-            return (player.transform.position + Vector3.up - center).sqrMagnitude
+            return (playerObject.transform.position + Vector3.up - center).sqrMagnitude
                    <= maxEditDistance * maxEditDistance;
         }
 

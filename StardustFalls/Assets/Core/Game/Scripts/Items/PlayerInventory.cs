@@ -6,37 +6,119 @@ using UnityEngine;
 namespace StardustFalls.Items
 {
     /// <summary>
-    /// L'inventaire du joueur local : 36 cases, dont les 9 premières forment la barre d'objets.
-    /// Gère la case choisie, et fait le lien entre les blocs (poser, casser) et les objets.
+    /// L'inventaire d'un joueur : 36 cases, dont les 9 premières forment la barre d'objets.
+    /// Il est sur le prefab du joueur. Les règles (clics, pose, casse) sont ici ; en réseau,
+    /// c'est l'hôte qui les applique (voir PlayerInventoryNetwork).
     /// </summary>
     public sealed class PlayerInventory : MonoBehaviour
     {
         public const int HotbarSize = 9;
         private const int Rows = 4; // 1 rangée de barre + 3 rangées de sac
 
-        [SerializeField] private InputService input;
-        [SerializeField] private PauseMenu pause;
         [SerializeField] private ItemDatabase database;
         [Tooltip("Créatif : poser ne consomme rien et casser ne donne rien.")]
         [SerializeField] private bool creative = true;
         [SerializeField] private ItemAmount[] startingItems;
 
+        private InputService input;
+        private PauseMenu pause;
+
         public Inventory Inventory { get; private set; }
         public ItemDatabase Database => database;
         public bool Creative => creative;
+
+        /// <summary>La pile tenue par la souris. Décidée par l'hôte, recopiée chez le joueur.</summary>
+        public ItemStack Held { get; set; }
+
+        /// <summary>La case choisie dans la barre. Propre à chaque joueur, jamais envoyée.</summary>
         public int Selected { get; private set; }
+
+        /// <summary>Identifiant du joueur dans les sauvegardes. Connu de l'hôte seulement.</summary>
+        public string PlayerId { get; set; } = "";
+
+        /// <summary>Le canal réseau, ou null hors ligne.</summary>
+        public IInventoryGateway Gateway { get; set; }
 
         private void Awake()
         {
-            if (input == null || pause == null || database == null)
+            if (database == null)
             {
-                Debug.LogError("PlayerInventory : remplis les champs Input, Pause et Database.", this);
+                Debug.LogError("PlayerInventory : le champ Database est vide.", this);
                 enabled = false;
                 return;
             }
 
             database.Initialize();
             Inventory = new Inventory(HotbarSize * Rows, database);
+        }
+
+        /// <summary>Branche les touches et la pause. Seul le joueur local est branché.</summary>
+        public void Bind(InputService inputService, PauseMenu pauseMenu)
+        {
+            input = inputService;
+            pause = pauseMenu;
+        }
+
+        private void Update()
+        {
+            if (input == null || pause == null || pause.IsPaused) return;
+
+            int slot = input.HotbarSlotPressed();
+            if (slot >= 0) Selected = slot;
+
+            int step = input.HotbarStep();
+            if (step != 0) Selected = (Selected + step + HotbarSize) % HotbarSize;
+        }
+
+        // ------------------------------------------------------------ actions du joueur
+
+        /// <summary>Un clic sur une case. open : le coffre ouvert ; onStorage : le clic est dans le coffre.</summary>
+        public void RequestClick(StorageContainer open, bool onStorage, int slot, bool secondary, bool shift)
+        {
+            if (Gateway != null) Gateway.Click(open, onStorage, slot, secondary, shift);
+            else ApplyClick(open, onStorage, slot, secondary, shift);
+        }
+
+        /// <summary>Créatif : prend une pile du catalogue, ou jette la pile tenue.</summary>
+        public void RequestCatalog(string itemKey, bool single)
+        {
+            if (Gateway != null) Gateway.Catalog(itemKey, single);
+            else ApplyCatalog(itemKey, single);
+        }
+
+        // ------------------------------------------------------------ règles (appliquées par celui qui décide)
+
+        public void ApplyClick(StorageContainer open, bool onStorage, int slot, bool secondary, bool shift)
+        {
+            if (Inventory == null || (onStorage && open == null)) return;
+
+            Inventory clicked = onStorage ? open.Inventory : Inventory;
+            Inventory other = open == null ? null : (onStorage ? Inventory : open.Inventory);
+            if (slot < 0 || slot >= clicked.Size) return;
+
+            if (shift && !secondary)
+            {
+                clicked.QuickMove(slot, other);
+                return;
+            }
+
+            ItemStack held = Held;
+            clicked.Click(slot, ref held, secondary);
+            Held = held;
+        }
+
+        public void ApplyCatalog(string itemKey, bool single)
+        {
+            if (!creative) return;
+            if (!Held.IsEmpty) { Held = default; return; } // une pile tenue : on la jette
+
+            ushort id = database.IdOf(itemKey ?? string.Empty);
+            if (id != 0) Held = new ItemStack(id, single ? 1 : database.MaxStack(id));
+        }
+
+        /// <summary>Donne les objets de départ (nouveau joueur).</summary>
+        public void GiveStartingItems()
+        {
             foreach (ItemAmount start in startingItems)
             {
                 if (start.item == null) continue;
@@ -47,24 +129,15 @@ namespace StardustFalls.Items
             }
         }
 
-        private void Update()
-        {
-            if (pause.IsPaused) return;
+        // ------------------------------------------------------------ poser et casser
 
-            int slot = input.HotbarSlotPressed();
-            if (slot >= 0) Selected = slot;
-
-            int step = input.HotbarStep();
-            if (step != 0) Selected = (Selected + step + HotbarSize) % HotbarSize;
-        }
-
-        /// <summary>Le bloc que la case choisie permet de poser, s'il y en a un.</summary>
-        public bool TryGetBlockToPlace(out ushort blockId)
+        /// <summary>Le bloc que cette case permettrait de poser, s'il y en a un.</summary>
+        public bool TryGetBlockInSlot(int slot, out ushort blockId)
         {
             blockId = 0;
-            if (Inventory == null) return false;
+            if (Inventory == null || slot < 0 || slot >= Inventory.Size) return false;
 
-            ItemStack stack = Inventory.Get(Selected);
+            ItemStack stack = Inventory.Get(slot);
             if (stack.IsEmpty || !database.TryGet(stack.itemId, out ItemData item)
                 || item.block == null || item.block.id == BlockId.Air)
                 return false; // pas un bloc, ou un bloc absent de la base de blocs
@@ -73,17 +146,26 @@ namespace StardustFalls.Items
             return true;
         }
 
-        /// <summary>À appeler après la pose d'un bloc : consomme un objet (sauf en créatif).</summary>
-        public void OnBlockPlaced()
+        public bool TryGetBlockToPlace(out ushort blockId) => TryGetBlockInSlot(Selected, out blockId);
+
+        /// <summary>Après la pose d'un bloc : consomme un objet (sauf en créatif).</summary>
+        public void ConsumeSlot(int slot)
         {
-            if (Inventory != null && !creative) Inventory.RemoveAt(Selected, 1);
+            if (Inventory != null && !creative) Inventory.RemoveAt(slot, 1);
         }
 
-        /// <summary>À appeler après la casse d'un bloc : l'objet correspondant entre dans l'inventaire.</summary>
-        public void OnBlockBroken(ushort blockId)
+        /// <summary>Après la casse d'un bloc : l'objet correspondant entre dans l'inventaire.</summary>
+        public void GiveBlockDrop(ushort blockId)
         {
             if (Inventory == null || creative) return;
             if (database.TryGetForBlock(blockId, out ItemData item)) Inventory.Add(item.id, 1);
         }
+
+        // ------------------------------------------------------------ sauvegarde et réseau
+
+        public byte[] Serialize() => InventoryCodec.Write(Inventory, Held, database);
+
+        /// <summary>Remplace le contenu. En cas de données abîmées, ne change rien et lève une exception.</summary>
+        public void Deserialize(byte[] data) => Held = InventoryCodec.Read(data, Inventory, database);
     }
 }

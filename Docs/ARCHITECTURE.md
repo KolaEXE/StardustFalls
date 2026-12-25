@@ -22,12 +22,14 @@ Scripts/
   Voxels/      Voxel, Chunk, VoxelWorld, ChunkMesher, ChunkView, VoxelWorldBehaviour,
                VoxelGraphics, IBlockRegistry    le terrain
   Blocks/      BlockData, BlockDatabase         définitions et registre des blocs
-  Items/       ItemData, ItemDatabase, ItemStack, Inventory, PlayerInventory,
-               StorageContainer, InventoryUI    objets, inventaire, coffres
+  Items/       ItemData, ItemDatabase, ItemStack, Inventory, InventoryCodec, IInventoryGateway,
+               PlayerInventory, StorageContainer, InventoryUI    objets, inventaire, coffres
   Player/      PlayerController, ThirdPersonCamera, BlockInteractor, PauseMenu
-  Saving/      WorldSerializer, WorldStorage, SaveSystem
-  Networking/  PlayerNetwork, WorldNetwork      seul dossier qui connaît FishNet
-  Editor/      BlockTextureImporter
+  Saving/      WorldSerializer, SaveContainer, WorldStorage, SaveSystem
+  Networking/  PlayerNetwork, WorldNetwork, PlayerInventoryNetwork, StorageNetwork,
+               PlayerIdentity                   seul dossier qui connaît FishNet
+  Editor/      BlockTextureImporter, ContentDataEditors,
+               DatabaseWindow, DatabaseTab, BlocksTab, ItemsTab, DatabaseUtil    fenêtre Base de données
 Shaders/       VoxelTerrain, BlockPreview
 Docs/          ARCHITECTURE.md, MODDING.md
 ```
@@ -40,7 +42,11 @@ Règle de dépendance : `Voxels`, `Items` (logique) et `Saving` ne dépendent ni
 
 **Rejoindre une partie** : le client se connecte → l'hôte envoie la parcelle sérialisée et l'empreinte de ses blocs → le client refuse si l'empreinte diffère, sinon applique.
 
-**Sauvegarde** : `SaveSystem` → `WorldSerializer` (palette de clés texte + cellules, gzip) → `WorldStorage` (écriture atomique, backups).
+**Sauvegarde** : `SaveSystem` rassemble des sections (parcelle, coffres, joueurs) dans un `SaveContainer`, écrit par `WorldStorage` (écriture atomique, backups). La parcelle passe par `WorldSerializer` (palette de clés texte + cellules, gzip). Une nouvelle section s'ajoute sans toucher aux autres.
+
+**Inventaire et coffres** : le joueur clique → `PlayerInventory.RequestClick` → `PlayerInventoryNetwork` envoie la demande à l'hôte → l'hôte applique la règle (`ApplyClick`) → il renvoie l'état complet. Poser ou casser un bloc retire ou donne l'objet côté hôte (`WorldNetwork`). Les coffres suivent le même principe (`StorageNetwork`).
+
+**Fenêtre Base de données** (menu Stardust Falls) : une page par type de contenu (`ContentTab`). Pour une nouvelle page, hériter de `ContentTab` et l'ajouter dans `DatabaseWindow.OnEnable`.
 
 ## 4. Décisions prises
 
@@ -52,6 +58,7 @@ Règle de dépendance : `Voxels`, `Items` (logique) et `Saving` ne dépendent ni
 | Réseau | FishNet, joueur-hôte, Tugboat puis Steam, plus tard code de partie (EOS). |
 | Sauvegarde | Format versionné ; la palette de clés rend le fichier indépendant des numéros. |
 | Interface | `OnGUI` provisoire. Remplacer par UI Toolkit en phase finale, la logique ne change pas. |
+| Caméra | Troisième personne par défaut, première personne au choix (touche modifiable). Le choix est gardé. |
 | Économie des dalles | Poser coûte 1 objet, casser en rend 1, qu'il s'agisse d'un bloc ou d'une dalle. |
 
 ## 5. Budgets de performance
@@ -66,10 +73,8 @@ Règle de dépendance : `Voxels`, `Items` (logique) et `Saving` ne dépendent ni
 **Phase A : fondations (faite)** : terrain, joueur, rendu, sauvegarde, réseau de base, inventaire, touches, mods de données.
 
 **Phase B : multijoueur complet**
-- Synchroniser inventaires et coffres (le serveur est maître ; envoyer des commandes `Click`, pas des états).
-- Enregistrer inventaires et coffres avec la parcelle (`Inventory.Write/Read` est prêt).
-- Objets lâchés au sol ; position du joueur sauvegardée.
-- Vérification des mods communs à la connexion (au-delà de l'empreinte des blocs).
+- Fait : inventaires et coffres synchronisés (l'hôte est maître) et enregistrés avec la parcelle ; pose et casse liées à l'inventaire.
+- Reste : objets lâchés au sol ; position du joueur sauvegardée ; vérification des mods communs à la connexion (au-delà de l'empreinte des blocs) ; coffres posés par les joueurs (avec le système de meubles, phase D).
 
 **Phase C : eau**
 - Simulation sur la parcelle : automate cellulaire, cellules actives seulement, 5 à 10 fois par seconde, l'hôte simule et envoie les changements.

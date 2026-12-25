@@ -320,9 +320,7 @@ MonoBehaviour:
   input: {fileID: 60478143}
   world: {fileID: 2045971792}
   worldNet: {fileID: 1541618982}
-  inventory: {fileID: 369459181}
   pause: {fileID: 736576232}
-  player: {fileID: 0}
   reach: 4
   crosshair: {fileID: 2800000, guid: c15ca1bdc0495a84fbef30e0d0b314df, type: 3}
   crosshairSize: 50
@@ -354,7 +352,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 369459182}
-  - component: {fileID: 369459181}
   - component: {fileID: 369459180}
   m_Layer: 0
   m_Name: Inventory
@@ -376,33 +373,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Items.InventoryUI
   input: {fileID: 60478143}
-  playerInventory: {fileID: 369459181}
   pause: {fileID: 736576232}
-  player: {fileID: 0}
   reach: 4
---- !u!114 &369459181
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 369459179}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 70bfce2b0cb16954299c4ca2c42e3de2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Items.PlayerInventory
-  input: {fileID: 60478143}
-  pause: {fileID: 736576232}
-  database: {fileID: 11400000, guid: c769a35c48ac7cd40ba47c64dfdc7763, type: 2}
-  creative: 1
-  startingItems:
-  - item: {fileID: 11400000, guid: ab92ad7ee23985046b66abafb89905a7, type: 2}
-    count: 41
-  - item: {fileID: 11400000, guid: d4bb2a0b633c46f4aaaf3ce390547460, type: 2}
-    count: 49
-  - item: {fileID: 11400000, guid: 82096357cccb02a4a8527e4f36173068, type: 2}
-    count: 53
 --- !u!4 &369459182
 Transform:
   m_ObjectHideFlags: 0
@@ -1197,6 +1169,8 @@ GameObject:
   - component: {fileID: 2131295958}
   - component: {fileID: 2131295957}
   - component: {fileID: 2131295956}
+  - component: {fileID: 2131295962}
+  - component: {fileID: 2131295961}
   m_Layer: 0
   m_Name: Teststorage
   m_TagString: Untagged
@@ -1219,6 +1193,7 @@ MonoBehaviour:
   database: {fileID: 11400000, guid: c769a35c48ac7cd40ba47c64dfdc7763, type: 2}
   title: Coffre
   rows: 3
+  storageId: coffre-test
   startingItems:
   - item: {fileID: 11400000, guid: d4bb2a0b633c46f4aaaf3ce390547460, type: 2}
     count: 30
@@ -1317,6 +1292,78 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2131295961
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2131295955}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f525cfdf650fda47a46644e2febf48b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Networking.StorageNetwork
+  _componentIndexCache: 255
+  _addedNetworkObject: {fileID: 2131295962}
+  _networkObjectCache: {fileID: 0}
+--- !u!114 &2131295962
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2131295955}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 26b716c41e9b56b4baafaf13a523ba2e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FishNet.Runtime::FishNet.Object.NetworkObject
+  _localLevelOfDetailCalculationType: 0
+  _useLevelOfDetail: 0
+  _useRootLevelOfDetail: 1
+  NetworkObserver: {fileID: 0}
+  _enablePrediction: 0
+  _predictionType: 0
+  _localReconcileCorrectionType: 2
+  _graphicalObject: {fileID: 0}
+  _detachGraphicalObject: 0
+  _enableStateForwarding: 1
+  _networkTransform: {fileID: 0}
+  _ownerInterpolation: 1
+  _ownerSmoothedProperties: 255
+  _adaptiveInterpolation: 3
+  _spectatorSmoothedProperties: 255
+  _spectatorInterpolation: 2
+  _enableTeleport: 0
+  _teleportThreshold: 1
+  <PrefabId>k__BackingField: 65535
+  <SpawnableCollectionId>k__BackingField: 0
+  <AssetPathHash>k__BackingField: 0
+  SceneId: 4275548157
+  SerializedTransformProperties:
+    Position: {x: 0, y: 0, z: 0}
+    Rotation: {x: 0, y: 0, z: 0, w: 0}
+    Scale: {x: 0, y: 0, z: 0}
+    IsValid: 0
+  <IsNested>k__BackingField: 0
+  WasActiveDuringEdit: 1
+  WasActiveDuringEdit_Set1: 1
+  <ComponentIndex>k__BackingField: 0
+  <PredictedSpawn>k__BackingField: {fileID: 0}
+  <PredictedOwner>k__BackingField: {fileID: 0}
+  NetworkBehaviours: []
+  InitializedParentNetworkBehaviour: {fileID: 0}
+  InitializedNestedNetworkObjects: []
+  RuntimeParentNetworkBehaviour: {fileID: 0}
+  RuntimeChildNetworkBehaviours: []
+  _isNetworked: 1
+  _isSpawnable: 1
+  _isGlobal: 0
+  _initializeOrder: 0
+  _preventDespawnOnDisconnect: 0
+  _defaultDespawnType: 0
+  _initializedTimestamp: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

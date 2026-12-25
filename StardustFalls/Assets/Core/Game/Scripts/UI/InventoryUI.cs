@@ -6,8 +6,8 @@ namespace StardustFalls.Items
 {
     /// <summary>
     /// Barre d'objets et fenêtre d'inventaire (avec un coffre ouvert si besoin).
-    /// Interface provisoire en OnGUI : elle lit Inventory et appelle ses méthodes, rien de plus,
-    /// ce qui permettra de la remplacer sans toucher à la logique.
+    /// Interface provisoire en OnGUI : elle lit l'inventaire et envoie les clics du joueur,
+    /// rien de plus, ce qui permettra de la remplacer sans toucher à la logique.
     /// Les clics de souris dans la fenêtre sont fixes : gauche = prendre/poser, droit = moitié/un seul,
     /// Maj + gauche = envoyer dans l'autre inventaire.
     /// </summary>
@@ -18,26 +18,31 @@ namespace StardustFalls.Items
         private const int CachedNumbers = 129;
 
         [SerializeField] private InputService input;
-        [SerializeField] private PlayerInventory playerInventory;
         [SerializeField] private PauseMenu pause;
-        [SerializeField] private Transform player; // donné par SetPlayer
         [SerializeField] private float reach = 4f;
 
+        private PlayerInventory playerInventory; // celui du joueur local, donné par SetLocalPlayer
+        private Transform player;
         private bool open;
         private StorageContainer storage; // le coffre ouvert, ou null
         private bool opensStorage;        // vrai si la fenêtre a été ouverte sur un coffre
-        private ItemStack held;           // la pile tenue par la souris
         private ItemStack hoverStack;
         private bool hovering;
         private GUIStyle countStyle, titleStyle;
         private readonly string[] numbers = new string[CachedNumbers]; // évite de recréer les textes à chaque frame
 
-        public void SetPlayer(Transform t) => player = t;
+        public void SetLocalPlayer(Transform playerTransform, PlayerInventory inventory)
+        {
+            player = playerTransform;
+            playerInventory = inventory;
+        }
 
         private static float GridWidth => Columns * Slot + (Columns - 1) * Gap;
 
         private void Update()
         {
+            if (playerInventory == null) return;
+
             // Le coffre ouvert a été détruit (par exemple cassé) : on ferme la fenêtre.
             if (open && opensStorage && storage == null) Close();
 
@@ -64,7 +69,8 @@ namespace StardustFalls.Items
             if (!Physics.Raycast(ray, out RaycastHit hit, 20f)) return;
 
             var found = hit.collider.GetComponentInParent<StorageContainer>();
-            if (found == null || Vector3.Distance(player.position + Vector3.up, hit.point) > reach) return;
+            if (found == null || found.Inventory == null
+                || Vector3.Distance(player.position + Vector3.up, hit.point) > reach) return;
             Open(found);
         }
 
@@ -103,10 +109,11 @@ namespace StardustFalls.Items
             hovering = false;
 
             if (open) DrawWindow(w, h);
-            else DrawSlots(playerInventory.Inventory, 0, Columns, (w - GridWidth) / 2f, h - Slot - 20f,
+            else DrawSlots(playerInventory.Inventory, false, 0, Columns, (w - GridWidth) / 2f, h - Slot - 20f,
                            highlight: true, interactive: false);
 
             if (type != EventType.Repaint) return;
+            ItemStack held = playerInventory.Held;
             if (open && !held.IsEmpty)
             {
                 Vector2 m = Event.current.mousePosition;
@@ -133,21 +140,23 @@ namespace StardustFalls.Items
             {
                 Label(storage.Title, x0, y);
                 y += Header;
-                DrawSlots(storage.Inventory, 0, storage.Inventory.Size, x0, y, false, true);
+                DrawSlots(storage.Inventory, true, 0, storage.Inventory.Size, x0, y, false, true);
                 y += storageRows * rowH + Gap * 3;
             }
 
             Label("Inventaire", x0, y);
             y += Header;
-            DrawSlots(inv, Columns, 27, x0, y, false, true);   // le sac
+            DrawSlots(inv, false, Columns, 27, x0, y, false, true);   // le sac
             y += 3 * rowH + Gap * 3;
-            DrawSlots(inv, 0, Columns, x0, y, true, true);     // la barre
+            DrawSlots(inv, false, 0, Columns, x0, y, true, true);     // la barre
 
             if (playerInventory.Creative) DrawCatalog(x0 + GridWidth + Pad * 3, y0);
         }
 
-        // Dessine une grille de cases, et gère les clics si interactive.
-        private void DrawSlots(Inventory inv, int first, int count, float x, float y, bool highlight, bool interactive)
+        // Dessine une grille de cases, et envoie les clics si interactive.
+        // onStorage : la grille est celle du coffre ouvert.
+        private void DrawSlots(Inventory inv, bool onStorage, int first, int count, float x, float y,
+                               bool highlight, bool interactive)
         {
             Event e = Event.current;
             for (int i = 0; i < count; i++)
@@ -167,20 +176,12 @@ namespace StardustFalls.Items
                 hoverStack = stack;
 
                 if (e.type != EventType.MouseDown) continue;
-                if (e.shift && e.button == 0) inv.QuickMove(slot, OtherInventory(inv));
-                else inv.Click(slot, ref held, e.button == 1);
+                playerInventory.RequestClick(storage, onStorage, slot, e.button == 1, e.shift);
                 e.Use();
             }
         }
 
-        // Maj + clic envoie vers l'autre inventaire : le coffre ouvert, ou le sac du joueur.
-        private Inventory OtherInventory(Inventory inv)
-        {
-            if (inv == playerInventory.Inventory) return storage != null ? storage.Inventory : null;
-            return playerInventory.Inventory;
-        }
-
-        // Créatif : tous les objets, pour en prendre une pile. Cliquer avec une pile en main la jette.
+        // Créatif : tous les objets, pour en prendre une pile. Cliquer avec une pile tenue la jette.
         private void DrawCatalog(float x, float y)
         {
             var items = playerInventory.Database.All;
@@ -206,8 +207,7 @@ namespace StardustFalls.Items
                 hovering = true;
                 hoverStack = stack;
                 if (e.type != EventType.MouseDown) continue;
-                held = !held.IsEmpty ? default
-                     : new ItemStack(items[i].id, e.button == 1 ? 1 : items[i].maxStack);
+                playerInventory.RequestCatalog(items[i].Key, e.button == 1);
                 e.Use();
             }
         }

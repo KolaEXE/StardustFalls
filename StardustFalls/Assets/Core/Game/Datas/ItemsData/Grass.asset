@@ -15,6 +15,6 @@ MonoBehaviour:
   key: stardust:grass
   displayName: Grass
   icon: {fileID: 0}
-  maxStack: 64
+  maxStack: 100
   block: {fileID: 11400000, guid: 525496d436575ea49b7adcbc22d06571, type: 2}
   placeholderColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}

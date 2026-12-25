@@ -15,6 +15,6 @@ MonoBehaviour:
   key: stardust:dirt
   displayName: Dirt
   icon: {fileID: 0}
-  maxStack: 64
+  maxStack: 100
   block: {fileID: 11400000, guid: 26ab3794fdf5c3843995d92eb1d5144c, type: 2}
   placeholderColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}

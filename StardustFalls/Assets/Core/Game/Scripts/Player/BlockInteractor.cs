@@ -16,9 +16,7 @@ namespace StardustFalls.Player
         [SerializeField] private InputService input;
         [SerializeField] private VoxelWorldBehaviour world;
         [SerializeField] private WorldNetwork worldNet;
-        [SerializeField] private PlayerInventory inventory;
         [SerializeField] private PauseMenu pause;
-        [SerializeField] private Transform player; // donné par SetPlayer
         [SerializeField] private float reach = 4f;
         [SerializeField] private Texture2D crosshair; // vide = un simple +
         [SerializeField] private float crosshairSize = 24f;
@@ -41,6 +39,8 @@ namespace StardustFalls.Player
         // Ordre des 8 coins pour tracer les 12 arêtes d'une boîte d'un seul trait.
         private static readonly int[] OutlinePath = { 0,1,2,3,0,4,5,1,5,6,2,6,7,3,7,4 };
 
+        private PlayerInventory inventory; // celui du joueur local, donné par SetLocalPlayer
+        private Transform player;
         private Camera cam;
         private int mode;
         private Transform preview;
@@ -50,12 +50,16 @@ namespace StardustFalls.Player
         private string label = "";
         private int labelMode = -1, labelVersion = -1;
 
-        public void SetPlayer(Transform t) => player = t;
+        public void SetLocalPlayer(Transform playerTransform, PlayerInventory playerInventory)
+        {
+            player = playerTransform;
+            inventory = playerInventory;
+        }
 
         private void Awake()
         {
             bool ok = Require(input != null, "Input") & Require(world != null, "World")
-                    & Require(worldNet != null, "World Net") & Require(inventory != null, "Inventory")
+                    & Require(worldNet != null, "World Net")
                     & Require(pause != null, "Pause") & Require(previewShader != null, "Preview Shader");
             if (!ok)
             {
@@ -89,7 +93,7 @@ namespace StardustFalls.Player
 
         private void Update()
         {
-            if (player == null || pause.IsPaused)
+            if (player == null || inventory == null || pause.IsPaused)
             {
                 outline.enabled = false;
                 preview.gameObject.SetActive(false);
@@ -132,12 +136,11 @@ namespace StardustFalls.Player
 
             if (breakPressed)
             {
-                ushort brokenId = voxel.shape == CellShape.Full ? voxel.blockA : voxel.Part(targetPart);
-                if (worldNet.Request(new EditRequest(target, BlockId.Air, voxel.shape, targetPart)))
-                    inventory.OnBlockBroken(brokenId);
+                // L'objet du bloc cassé est donné par l'hôte.
+                worldNet.Request(new EditRequest(target, BlockId.Air, voxel.shape, targetPart), inventory);
             }
-            else if (placePressed && canPlace && worldNet.Request(placement))
-                inventory.OnBlockPlaced();
+            else if (placePressed && canPlace)
+                worldNet.Request(placement, inventory); // l'objet posé est retiré par l'hôte
         }
 
         // Où irait le bloc, et a-t-on le droit de l'y mettre ?
@@ -197,7 +200,7 @@ namespace StardustFalls.Player
 
         private void OnGUI()
         {
-            if (pause.IsPaused || Event.current.type != EventType.Repaint) return;
+            if (inventory == null || pause.IsPaused || Event.current.type != EventType.Repaint) return;
 
             float cx = Screen.width / 2f, cy = Screen.height / 2f, s = crosshairSize;
             if (crosshair != null)

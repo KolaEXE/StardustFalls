@@ -24,11 +24,16 @@ namespace StardustFalls.Networking
             }
 
             // Le prefab ne peut pas référencer la scène : on branche ici la caméra, les touches et l'interface.
+            var pause = FindFirstObjectByType<PauseMenu>();
+            var input = FindFirstObjectByType<InputService>();
             var camera = FindFirstObjectByType<ThirdPersonCamera>();
-            controller.Bind(camera.transform, FindFirstObjectByType<PauseMenu>(), FindFirstObjectByType<InputService>());
+            var inventory = GetComponent<PlayerInventory>();
+
+            controller.Bind(camera.transform, pause, input);
+            inventory.Bind(input, pause);
             camera.SetTarget(transform);
-            camera.GetComponent<BlockInteractor>().SetPlayer(transform);
-            FindFirstObjectByType<InventoryUI>().SetPlayer(transform);
+            camera.GetComponent<BlockInteractor>().SetLocalPlayer(transform, inventory);
+            FindFirstObjectByType<InventoryUI>().SetLocalPlayer(transform, inventory);
         }
     }
 }

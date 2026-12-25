@@ -14,6 +14,8 @@ GameObject:
   - component: {fileID: 8953172274763833670}
   - component: {fileID: 5532673122354231430}
   - component: {fileID: 5228605808659796865}
+  - component: {fileID: 2199194475162130444}
+  - component: {fileID: -818270001648667420}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -49,12 +51,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8e5b5d7214d093d46a79029283840b36, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Player.PlayerController
-  cameraTransform: {fileID: 0}
   walkSpeed: 4
   sprintSpeed: 7
   jumpHeight: 1.85
   gravity: -22
-  pause: {fileID: 0}
 --- !u!143 &2842374016223246316
 CharacterController:
   m_ObjectHideFlags: 0
@@ -138,7 +138,7 @@ MonoBehaviour:
   _initializeOrder: 0
   _preventDespawnOnDisconnect: 0
   _defaultDespawnType: 0
-  _initializedTimestamp: -8584038299788749564
+  _initializedTimestamp: -8584033958666796340
 --- !u!114 &5532673122354231430
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -201,6 +201,42 @@ MonoBehaviour:
   _componentIndexCache: 1
   _addedNetworkObject: {fileID: 8953172274763833670}
   _networkObjectCache: {fileID: 8953172274763833670}
+--- !u!114 &2199194475162130444
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 247078694745040292}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75e04e38d229ce74d962c06e813c622a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Networking.PlayerInventoryNetwork
+  _componentIndexCache: 255
+  _addedNetworkObject: {fileID: 8953172274763833670}
+  _networkObjectCache: {fileID: 0}
+--- !u!114 &-818270001648667420
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 247078694745040292}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 70bfce2b0cb16954299c4ca2c42e3de2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StardustFalls.Items.PlayerInventory
+  database: {fileID: 11400000, guid: c769a35c48ac7cd40ba47c64dfdc7763, type: 2}
+  creative: 1
+  startingItems:
+  - item: {fileID: 11400000, guid: ab92ad7ee23985046b66abafb89905a7, type: 2}
+    count: 41
+  - item: {fileID: 11400000, guid: d4bb2a0b633c46f4aaaf3ce390547460, type: 2}
+    count: 49
+  - item: {fileID: 11400000, guid: 82096357cccb02a4a8527e4f36173068, type: 2}
+    count: 53
 --- !u!1 &6626456084769941251
 GameObject:
   m_ObjectHideFlags: 0

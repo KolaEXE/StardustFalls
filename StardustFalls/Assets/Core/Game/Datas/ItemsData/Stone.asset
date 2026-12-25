@@ -15,6 +15,6 @@ MonoBehaviour:
   key: stardust:stone
   displayName: Stone
   icon: {fileID: 0}
-  maxStack: 64
+  maxStack: 100
   block: {fileID: 11400000, guid: 5b58aa4fcafb0b24cbb856d4ffcf6140, type: 2}
   placeholderColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}

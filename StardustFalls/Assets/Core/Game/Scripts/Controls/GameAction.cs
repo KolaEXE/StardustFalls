@@ -17,6 +17,9 @@ namespace StardustFalls.Controls
         Interact, Inventory, HotbarPrevious, HotbarNext,
         Hotbar1, Hotbar2, Hotbar3, Hotbar4, Hotbar5, Hotbar6, Hotbar7, Hotbar8, Hotbar9,
 
+        // Caméra
+        ToggleView,
+
         // Système
         Pause, QuickSave, QuickBackup, BackupMenu,
 

@@ -92,7 +92,7 @@ namespace StardustFalls.Controls
         private void BuildActions()
         {
             const string move = "Déplacement", build = "Construction", items = "Objets", bar = "Barre d'objets",
-                         system = "Système", display = "Affichage", ui = "Menus";
+                         system = "Système", display = "Affichage", ui = "Menus", camera = "Caméra";
 
             Add(GameAction.MoveForward, "Avancer", move, "<Keyboard>/w", "<Gamepad>/leftStick/up", axis: true);
             Add(GameAction.MoveBack, "Reculer", move, "<Keyboard>/s", "<Gamepad>/leftStick/down", axis: true);
@@ -112,6 +112,9 @@ namespace StardustFalls.Controls
             Add(GameAction.HotbarNext, "Case suivante", bar, "<Mouse>/scroll/down", "<Gamepad>/dpad/right");
             for (int i = 0; i < 9; i++)
                 Add(GameAction.Hotbar1 + i, $"Case {i + 1}", bar, $"<Keyboard>/{i + 1}", null);
+
+            Add(GameAction.ToggleView, "Changer de vue (1re / 3e personne)", camera,
+                "<Keyboard>/v", "<Gamepad>/rightStickPress");
 
             Add(GameAction.Pause, "Pause / fermer", system, "<Keyboard>/escape", "<Gamepad>/start");
             Add(GameAction.QuickSave, "Sauvegarder", system, "<Keyboard>/f5", null);
