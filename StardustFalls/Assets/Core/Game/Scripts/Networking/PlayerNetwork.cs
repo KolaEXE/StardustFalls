@@ -1,6 +1,7 @@
 using FishNet.Object;
 using StardustFalls.Controls;
 using StardustFalls.Items;
+using StardustFalls.Map;
 using StardustFalls.Player;
 using UnityEngine;
 
@@ -12,14 +13,18 @@ namespace StardustFalls.Networking
     /// </summary>
     public sealed class PlayerNetwork : NetworkBehaviour
     {
+        private MapUI map;
+
         public override void OnStartClient()
         {
             var controller = GetComponent<PlayerController>();
+            map = FindFirstObjectByType<MapUI>();
 
             if (!IsOwner)
             {
                 controller.enabled = false;
                 GetComponent<CharacterController>().enabled = false;
+                if (map != null) map.AddMarker(transform);
                 return;
             }
 
@@ -34,6 +39,12 @@ namespace StardustFalls.Networking
             camera.SetTarget(transform);
             camera.GetComponent<BlockInteractor>().SetLocalPlayer(transform, inventory);
             FindFirstObjectByType<InventoryUI>().SetLocalPlayer(transform, inventory);
+            if (map != null) map.SetLocalPlayer(transform);
+        }
+
+        public override void OnStopClient()
+        {
+            if (map != null) map.RemoveMarker(transform);
         }
     }
 }
