@@ -20,6 +20,9 @@ namespace StardustFalls.Controls
         // Caméra
         ToggleView,
 
+        // Carte
+        Map, MapZoom,
+
         // Système
         Pause, QuickSave, QuickBackup, BackupMenu,
 

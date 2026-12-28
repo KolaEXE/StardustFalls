@@ -18,7 +18,7 @@ namespace StardustFalls.Networking
         public override void OnStartClient()
         {
             var controller = GetComponent<PlayerController>();
-            map = FindFirstObjectByType<MapUI>();
+            map = FindAnyObjectByType<MapUI>();
 
             if (!IsOwner)
             {
@@ -29,16 +29,16 @@ namespace StardustFalls.Networking
             }
 
             // Le prefab ne peut pas référencer la scène : on branche ici la caméra, les touches et l'interface.
-            var pause = FindFirstObjectByType<PauseMenu>();
-            var input = FindFirstObjectByType<InputService>();
-            var camera = FindFirstObjectByType<ThirdPersonCamera>();
+            var pause = FindAnyObjectByType<PauseMenu>();
+            var input = FindAnyObjectByType<InputService>();
+            var camera = FindAnyObjectByType<ThirdPersonCamera>();
             var inventory = GetComponent<PlayerInventory>();
 
             controller.Bind(camera.transform, pause, input);
             inventory.Bind(input, pause);
             camera.SetTarget(transform);
             camera.GetComponent<BlockInteractor>().SetLocalPlayer(transform, inventory);
-            FindFirstObjectByType<InventoryUI>().SetLocalPlayer(transform, inventory);
+            FindAnyObjectByType<InventoryUI>().SetLocalPlayer(transform, inventory);
             if (map != null) map.SetLocalPlayer(transform);
         }
 

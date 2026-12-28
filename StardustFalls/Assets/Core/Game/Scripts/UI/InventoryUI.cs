@@ -49,7 +49,7 @@ namespace StardustFalls.Items
             if (input.Pressed(GameAction.Inventory))
             {
                 if (open) Close();
-                else if (!pause.IsMenuOpen) Open(null);
+                else if (!pause.IsPaused) Open(null);
             }
             else if (!open && !pause.IsPaused && input.Pressed(GameAction.Interact)) TryOpenStorage();
         }

@@ -121,7 +121,7 @@ namespace StardustFalls.Saving
         private static Dictionary<string, byte[]> CollectStorages()
         {
             var result = new Dictionary<string, byte[]>();
-            foreach (StorageContainer s in FindObjectsByType<StorageContainer>(FindObjectsSortMode.None))
+            foreach (StorageContainer s in FindObjectsByType<StorageContainer>())
                 if (s.Inventory != null && !string.IsNullOrEmpty(s.StorageId))
                     result[s.StorageId] = s.Serialize();
             return result;
@@ -130,7 +130,7 @@ namespace StardustFalls.Saving
         // Les joueurs connectés, plus ceux déjà venus (leurs données restent dans le fichier).
         private Dictionary<string, byte[]> CollectPlayers()
         {
-            foreach (PlayerInventory p in FindObjectsByType<PlayerInventory>(FindObjectsSortMode.None))
+            foreach (PlayerInventory p in FindObjectsByType<PlayerInventory>())
                 if (p.Inventory != null && p.PlayerId.Length > 0)
                     playerData[p.PlayerId] = p.Serialize();
             return playerData;
@@ -201,7 +201,7 @@ namespace StardustFalls.Saving
         private static void LoadStorages(byte[] data)
         {
             Dictionary<string, byte[]> saved = SaveContainer.Unpack(data);
-            foreach (StorageContainer s in FindObjectsByType<StorageContainer>(FindObjectsSortMode.None))
+            foreach (StorageContainer s in FindObjectsByType<StorageContainer>())
             {
                 if (s.Inventory == null || !saved.TryGetValue(s.StorageId, out byte[] bytes)) continue;
                 try { s.Deserialize(bytes); }
@@ -216,7 +216,7 @@ namespace StardustFalls.Saving
                 playerData[pair.Key] = pair.Value;
 
             // Les joueurs déjà connectés (après une restauration) reprennent leur inventaire enregistré.
-            foreach (PlayerInventory p in FindObjectsByType<PlayerInventory>(FindObjectsSortMode.None))
+            foreach (PlayerInventory p in FindObjectsByType<PlayerInventory>())
             {
                 if (p.Inventory == null || p.PlayerId.Length == 0 || !playerData.TryGetValue(p.PlayerId, out byte[] bytes))
                     continue;

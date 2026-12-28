@@ -116,6 +116,9 @@ namespace StardustFalls.Controls
             Add(GameAction.ToggleView, "Changer de vue (1re / 3e personne)", camera,
                 "<Keyboard>/v", "<Gamepad>/rightStickPress");
 
+            Add(GameAction.Map, "Carte", camera, "<Keyboard>/m", "<Gamepad>/leftShoulder");
+            Add(GameAction.MapZoom, "Zoom minimap", camera, "<Keyboard>/n", "<Gamepad>/rightShoulder");
+
             Add(GameAction.Pause, "Pause / fermer", system, "<Keyboard>/escape", "<Gamepad>/start");
             Add(GameAction.QuickSave, "Sauvegarder", system, "<Keyboard>/f5", null);
             Add(GameAction.QuickBackup, "Créer un backup", system, "<Keyboard>/f6", null);

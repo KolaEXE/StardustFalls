@@ -21,6 +21,8 @@ namespace StardustFalls.Voxels
         private Material material;
         private ChunkMesher mesher;
 
+        public event System.Action Rebuilt;
+
         private void Awake()
         {
             if (database == null)
@@ -50,6 +52,7 @@ namespace StardustFalls.Voxels
         public void RebuildAll()
         {
             foreach (Vector3Int coord in views.Keys) dirty.Add(coord);
+            Rebuilt?.Invoke();
         }
 
         // Terrain de test : sol plat et un escalier. Sera remplacé par la vraie parcelle.

@@ -34,7 +34,7 @@ namespace StardustFalls.Networking
             if (player.Inventory != null) player.Inventory.Changed -= MarkDirty;
 
             // Le joueur part : on garde son inventaire pour la prochaine sauvegarde.
-            var save = FindFirstObjectByType<SaveSystem>();
+            var save = FindAnyObjectByType<SaveSystem>();
             if (save != null && player.PlayerId.Length > 0 && player.Inventory != null)
                 save.StorePlayerData(player.PlayerId, player.Serialize());
         }
@@ -59,7 +59,7 @@ namespace StardustFalls.Networking
             if (id.Length == 0 || id.Length > 64) id = "anonyme-" + OwnerId;
 
             // Deux joueurs avec le même identifiant (même ordinateur) : le second repart de zéro.
-            foreach (PlayerInventory other in FindObjectsByType<PlayerInventory>(FindObjectsSortMode.None))
+            foreach (PlayerInventory other in FindObjectsByType<PlayerInventory>())
                 if (other != player && other.PlayerId == id)
                 {
                     id += "-" + OwnerId;
@@ -67,7 +67,7 @@ namespace StardustFalls.Networking
                 }
             player.PlayerId = id;
 
-            var save = FindFirstObjectByType<SaveSystem>();
+            var save = FindAnyObjectByType<SaveSystem>();
             bool restored = false;
             if (save != null && save.TryGetPlayerData(id, out byte[] data))
             {
