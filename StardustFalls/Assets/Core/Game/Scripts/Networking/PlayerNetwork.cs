@@ -1,8 +1,8 @@
 using FishNet.Object;
 using StardustFalls.Controls;
 using StardustFalls.Items;
-using StardustFalls.Map;
 using StardustFalls.Player;
+using StardustFalls.Voxels;
 using UnityEngine;
 
 namespace StardustFalls.Networking
@@ -13,38 +13,29 @@ namespace StardustFalls.Networking
     /// </summary>
     public sealed class PlayerNetwork : NetworkBehaviour
     {
-        private MapUI map;
-
         public override void OnStartClient()
         {
             var controller = GetComponent<PlayerController>();
-            map = FindAnyObjectByType<MapUI>();
 
             if (!IsOwner)
             {
                 controller.enabled = false;
                 GetComponent<CharacterController>().enabled = false;
-                if (map != null) map.AddMarker(transform);
                 return;
             }
 
             // Le prefab ne peut pas référencer la scène : on branche ici la caméra, les touches et l'interface.
-            var pause = FindAnyObjectByType<PauseMenu>();
-            var input = FindAnyObjectByType<InputService>();
-            var camera = FindAnyObjectByType<ThirdPersonCamera>();
+            var pause = FindFirstObjectByType<PauseMenu>();
+            var input = FindFirstObjectByType<InputService>();
+            var camera = FindFirstObjectByType<ThirdPersonCamera>();
             var inventory = GetComponent<PlayerInventory>();
+            var world = FindFirstObjectByType<VoxelWorldBehaviour>();
 
-            controller.Bind(camera.transform, pause, input);
+            controller.Bind(camera.transform, pause, input, world);
             inventory.Bind(input, pause);
             camera.SetTarget(transform);
             camera.GetComponent<BlockInteractor>().SetLocalPlayer(transform, inventory);
-            FindAnyObjectByType<InventoryUI>().SetLocalPlayer(transform, inventory);
-            if (map != null) map.SetLocalPlayer(transform);
-        }
-
-        public override void OnStopClient()
-        {
-            if (map != null) map.RemoveMarker(transform);
+            FindFirstObjectByType<InventoryUI>().SetLocalPlayer(transform, inventory);
         }
     }
 }

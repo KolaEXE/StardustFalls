@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace StardustFalls.Voxels
@@ -32,8 +33,15 @@ namespace StardustFalls.Voxels
         /// <summary>Déclenché après chaque modification acceptée, avec la cellule modifiée.</summary>
         public event Action<Vector3Int> CellChanged;
 
+        /// <summary>Déclenché quand le niveau d'eau d'une cellule change.</summary>
+        public event Action<Vector3Int> LiquidChanged;
+
+        /// <summary>Si vrai, les changements d'eau sont gardés pour être envoyés aux clients (hôte seulement).</summary>
+        public bool RecordLiquidChanges { get; set; }
+
         private readonly Chunk[] chunks;
         private readonly Func<ushort, bool> isKnownBlock;
+        private readonly Dictionary<Vector3Int, byte> pendingLiquid = new();
 
         public VoxelWorld(Vector3Int sizeInChunks, Func<ushort, bool> isKnownBlock)
         {
@@ -73,6 +81,7 @@ namespace StardustFalls.Voxels
         {
             if (!Contains(r.Cell) || r.Part > 1 || r.Shape > CellShape.SplitZ) return false;
             Voxel v = Get(r.Cell);
+            byte liquid = v.liquid;
 
             if (r.BlockId == BlockId.Air)
             {
@@ -98,9 +107,117 @@ namespace StardustFalls.Voxels
                 if (part == 0) v.blockA = r.BlockId; else v.blockB = r.BlockId;
             }
 
+            // L'eau garde sa place, ou disparaît si l'espace libre devient trop petit.
+            v.liquid = Liquid.Fit(v, liquid);
+            if (RecordLiquidChanges && v.liquid != liquid) pendingLiquid[r.Cell] = v.liquid;
+
             SetRaw(r.Cell, v);
             CellChanged?.Invoke(r.Cell);
             return true;
+        }
+
+        // ------------------------------------------------------------ eau
+
+        /// <summary>Écrit le niveau d'eau d'une cellule (simulation, réseau). Il est ramené à ce qui tient dans la cellule.</summary>
+        public void SetLiquid(Vector3Int c, byte liquid)
+        {
+            if (!Contains(c)) return;
+            Voxel v = Get(c);
+            liquid = Liquid.Fit(v, liquid);
+            if (v.liquid == liquid) return;
+
+            v.liquid = liquid;
+            SetRaw(c, v);
+            if (RecordLiquidChanges) pendingLiquid[c] = liquid;
+            LiquidChanged?.Invoke(c);
+        }
+
+        /// <summary>Ajoute des couches d'eau (seau). Refusé si la cellule est pleine ou si c'est une source.</summary>
+        public bool TryAddLiquid(Vector3Int c, int layers)
+        {
+            if (!Contains(c)) return false;
+            Voxel v = Get(c);
+            int capacity = Liquid.Capacity(v), level = Liquid.Level(v.liquid);
+            if (level >= capacity || Liquid.IsSource(v.liquid)) return false;
+
+            SetLiquid(c, Liquid.Make(Mathf.Min(capacity, level + layers), false));
+            return true;
+        }
+
+        /// <summary>Retire une couche d'eau (seau). Une source ne se vide pas.</summary>
+        public bool TryRemoveLiquid(Vector3Int c)
+        {
+            if (!Contains(c)) return false;
+            Voxel v = Get(c);
+            int level = Liquid.Level(v.liquid);
+            if (level == 0 || Liquid.IsSource(v.liquid)) return false;
+
+            SetLiquid(c, Liquid.Make(level - 1, false));
+            return true;
+        }
+
+        /// <summary>Vide la liste des changements d'eau en attente dans output.</summary>
+        public void DrainPendingLiquid(List<LiquidChange> output)
+        {
+            foreach (KeyValuePair<Vector3Int, byte> pair in pendingLiquid)
+                output.Add(new LiquidChange(pair.Key, pair.Value));
+            pendingLiquid.Clear();
+        }
+
+        /// <summary>Hauteur d'eau au-dessus des pieds (en mètres), dans le repère de la parcelle. 0 = au sec.</summary>
+        public float WaterDepthAt(Vector3 feet)
+        {
+            Vector3Int cell = Vector3Int.FloorToInt(feet);
+            float surface = float.NegativeInfinity;
+            for (int dy = 0; dy <= 2; dy++) // les pieds, la taille, la tête
+            {
+                var c = new Vector3Int(cell.x, cell.y + dy, cell.z);
+                Voxel v = Get(c);
+                int level = Liquid.Level(v.liquid);
+                if (level == 0) continue;
+
+                Liquid.FreeSpace(v, out int floor, out _);
+                surface = Mathf.Max(surface, c.y + (floor + level) / (float)Liquid.Layers);
+            }
+            return float.IsNegativeInfinity(surface) ? 0f : Mathf.Max(0f, surface - feet.y);
+        }
+
+        /// <summary>
+        /// Cherche la première cellule d'eau sur un rayon (repère de la parcelle).
+        /// S'arrête sur un bloc plein.
+        /// </summary>
+        public bool RaycastLiquid(Vector3 origin, Vector3 direction, float maxDistance, out Vector3Int cell)
+        {
+            cell = default;
+            direction.Normalize();
+            Vector3Int c = Vector3Int.FloorToInt(origin);
+            var step = new Vector3Int(direction.x > 0f ? 1 : -1, direction.y > 0f ? 1 : -1, direction.z > 0f ? 1 : -1);
+            var tDelta = new Vector3(Mathf.Abs(1f / direction.x), Mathf.Abs(1f / direction.y), Mathf.Abs(1f / direction.z));
+            var tMax = new Vector3(
+                NextBoundary(origin.x, c.x, direction.x),
+                NextBoundary(origin.y, c.y, direction.y),
+                NextBoundary(origin.z, c.z, direction.z));
+
+            float t = 0f;
+            while (t <= maxDistance)
+            {
+                Voxel v = Get(c);
+                if (Liquid.Level(v.liquid) > 0) { cell = c; return true; }
+                if (!v.IsEmpty && v.shape == CellShape.Full) return false;
+
+                if (tMax.x < tMax.y && tMax.x < tMax.z) { c.x += step.x; t = tMax.x; tMax.x += tDelta.x; }
+                else if (tMax.y < tMax.z) { c.y += step.y; t = tMax.y; tMax.y += tDelta.y; }
+                else { c.z += step.z; t = tMax.z; tMax.z += tDelta.z; }
+            }
+            return false;
+        }
+
+        // Distance (le long du rayon) jusqu'à la prochaine frontière de cellule sur un axe.
+        private static float NextBoundary(float origin, int cell, float direction)
+        {
+            if (direction > 0f) return (cell + 1 - origin) / direction;
+            if (direction < 0f) return (origin - cell) / -direction;
+            return float.PositiveInfinity;
         }
     }
 }

@@ -10,7 +10,7 @@ namespace StardustFalls.Items
     /// </summary>
     public sealed class Inventory
     {
-        private const byte SaveVersion = 2;
+        private const byte SaveVersion = 3;
         private const int MaxSize = 1024; // garde-fou contre des données corrompues
 
         private readonly ItemStack[] slots;
@@ -35,7 +35,7 @@ namespace StardustFalls.Items
         }
 
         /// <summary>Ajoute des objets. Renvoie ce qui n'a pas pu entrer (0 = tout est rentré).</summary>
-        public int Add(ushort itemId, int count)
+        public int Add(ushort itemId, int count, ushort state = 0)
         {
             if (itemId == 0 || count <= 0) return Mathf.Max(count, 0);
             int max = database.MaxStack(itemId);
@@ -44,7 +44,7 @@ namespace StardustFalls.Items
             // D'abord on complète les piles existantes...
             for (int i = 0; i < slots.Length && count > 0; i++)
             {
-                if (slots[i].itemId != itemId || slots[i].count >= max) continue;
+                if (slots[i].itemId != itemId || slots[i].state != state || slots[i].count >= max) continue;
                 int add = Mathf.Min(count, max - slots[i].count);
                 slots[i].count += add;
                 count -= add;
@@ -54,7 +54,7 @@ namespace StardustFalls.Items
             {
                 if (!slots[i].IsEmpty) continue;
                 int add = Mathf.Min(count, max);
-                slots[i] = new ItemStack(itemId, add);
+                slots[i] = new ItemStack(itemId, add, state);
                 count -= add;
             }
 
@@ -105,21 +105,21 @@ namespace StardustFalls.Items
             {
                 if (s.IsEmpty) return;
                 int take = secondary ? (s.count + 1) / 2 : s.count;
-                held = new ItemStack(s.itemId, take);
+                held = new ItemStack(s.itemId, take, s.state);
                 Set(slot, Remaining(s, take));
             }
             else if (s.IsEmpty)
             {
                 int put = secondary ? 1 : held.count;
-                Set(slot, new ItemStack(held.itemId, put));
+                Set(slot, new ItemStack(held.itemId, put, held.state));
                 held = Remaining(held, put);
             }
-            else if (s.itemId == held.itemId)
+            else if (s.itemId == held.itemId && s.state == held.state)
             {
                 int room = database.MaxStack(s.itemId) - s.count;
                 int move = Mathf.Min(secondary ? 1 : held.count, room);
                 if (move <= 0) return;
-                Set(slot, new ItemStack(s.itemId, s.count + move));
+                Set(slot, new ItemStack(s.itemId, s.count + move, s.state));
                 held = Remaining(held, move);
             }
             else if (!secondary)
@@ -135,12 +135,12 @@ namespace StardustFalls.Items
             ItemStack s = slots[slot];
             if (s.IsEmpty || target == null || target == this) return;
 
-            int leftover = target.Add(s.itemId, s.count);
-            Set(slot, leftover > 0 ? new ItemStack(s.itemId, leftover) : default);
+            int leftover = target.Add(s.itemId, s.count, s.state);
+            Set(slot, leftover > 0 ? new ItemStack(s.itemId, leftover, s.state) : default);
         }
 
         private static ItemStack Remaining(ItemStack s, int removed) =>
-            s.count - removed <= 0 ? default : new ItemStack(s.itemId, s.count - removed);
+            s.count - removed <= 0 ? default : new ItemStack(s.itemId, s.count - removed, s.state);
 
         // ------------------------------------------------------------ sauvegarde et réseau
 
@@ -153,6 +153,7 @@ namespace StardustFalls.Items
             {
                 writer.Write(s.IsEmpty ? string.Empty : database.KeyOf(s.itemId) ?? string.Empty);
                 writer.Write(s.IsEmpty ? 0 : s.count);
+                writer.Write(s.IsEmpty ? (ushort)0 : s.state);
             }
         }
 
@@ -163,7 +164,8 @@ namespace StardustFalls.Items
         public void Read(BinaryReader reader)
         {
             int version = reader.ReadByte();
-            if (version != SaveVersion) throw new InvalidDataException($"Version {version} non gérée.");
+            if (version != 2 && version != SaveVersion) // la version 2 n'avait pas d'état
+                throw new InvalidDataException($"Version {version} non gérée.");
 
             int size = reader.ReadInt32();
             if (size != slots.Length || size > MaxSize)
@@ -174,7 +176,8 @@ namespace StardustFalls.Items
             {
                 ushort id = database.IdOf(reader.ReadString());
                 int count = reader.ReadInt32();
-                if (id != 0 && count > 0) temp[i] = new ItemStack(id, Mathf.Min(count, database.MaxStack(id)));
+                ushort state = version >= 3 ? reader.ReadUInt16() : (ushort)0;
+                if (id != 0 && count > 0) temp[i] = new ItemStack(id, Mathf.Min(count, database.MaxStack(id)), state);
             }
 
             Array.Copy(temp, slots, size);

@@ -113,7 +113,8 @@ namespace StardustFalls.Items
             if (!Held.IsEmpty) { Held = default; return; } // une pile tenue : on la jette
 
             ushort id = database.IdOf(itemKey ?? string.Empty);
-            if (id != 0) Held = new ItemStack(id, single ? 1 : database.MaxStack(id));
+            if (id != 0 && database.TryGet(id, out ItemData item))
+                Held = new ItemStack(id, single ? 1 : database.MaxStack(id), item.InitialState);
         }
 
         /// <summary>Donne les objets de départ (nouveau joueur).</summary>
@@ -125,7 +126,7 @@ namespace StardustFalls.Items
                 if (start.item.id == 0)
                     Debug.LogWarning($"{start.item.name} n'est pas dans la base d'objets : ajoute-le à sa liste Items.", this);
                 else
-                    Inventory.Add(start.item.id, Mathf.Max(1, start.count));
+                    Inventory.Add(start.item.id, Mathf.Max(1, start.count), start.item.InitialState);
             }
         }
 
@@ -159,6 +160,40 @@ namespace StardustFalls.Items
         {
             if (Inventory == null || creative) return;
             if (database.TryGetForBlock(blockId, out ItemData item)) Inventory.Add(item.id, 1);
+        }
+
+        // ------------------------------------------------------------ seau
+
+        /// <summary>La case choisie contient-elle un seau (un objet qui verse et reprend du liquide) ?</summary>
+        public bool SelectedIsLiquidContainer => TryGetContainer(Selected, out _, out _);
+
+        /// <summary>Peut-on verser une couche avec le seau de cette case ?</summary>
+        public bool CanPour(int slot) => TryGetContainer(slot, out _, out ItemStack s) && (creative || s.state > 0);
+
+        /// <summary>Peut-on reprendre une couche avec le seau de cette case ?</summary>
+        public bool CanScoop(int slot) =>
+            TryGetContainer(slot, out ItemData item, out ItemStack s) && (creative || s.state < item.capacity);
+
+        /// <summary>Après avoir versé une couche : le seau en contient une de moins (sauf en créatif).</summary>
+        public void OnPoured(int slot) => ChangeFill(slot, -1);
+
+        /// <summary>Après avoir repris une couche : le seau en contient une de plus (sauf en créatif).</summary>
+        public void OnScooped(int slot) => ChangeFill(slot, +1);
+
+        private void ChangeFill(int slot, int delta)
+        {
+            if (creative || !TryGetContainer(slot, out _, out ItemStack s)) return;
+            Inventory.Set(slot, new ItemStack(s.itemId, s.count, (ushort)Mathf.Max(0, s.state + delta)));
+        }
+
+        private bool TryGetContainer(int slot, out ItemData item, out ItemStack stack)
+        {
+            item = null;
+            stack = default;
+            if (Inventory == null || slot < 0 || slot >= Inventory.Size) return false;
+
+            stack = Inventory.Get(slot);
+            return !stack.IsEmpty && database.TryGet(stack.itemId, out item) && item.use == ItemUse.Liquid;
         }
 
         // ------------------------------------------------------------ sauvegarde et réseau

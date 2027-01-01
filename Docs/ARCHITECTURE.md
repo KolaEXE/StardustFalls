@@ -21,6 +21,7 @@ Scripts/
   Controls/    GameAction, InputService, KeyBindingsUI    toutes les touches
   Voxels/      Voxel, Chunk, VoxelWorld, ChunkMesher, ChunkView, VoxelWorldBehaviour,
                VoxelGraphics, IBlockRegistry    le terrain
+               Liquid, LiquidSimulation, LiquidSimulator, WaterMesher    l'eau
   Blocks/      BlockData, BlockDatabase         définitions et registre des blocs
   Items/       ItemData, ItemDatabase, ItemStack, Inventory, InventoryCodec, IInventoryGateway,
                PlayerInventory, StorageContainer, InventoryUI    objets, inventaire, coffres
@@ -30,7 +31,7 @@ Scripts/
                PlayerIdentity                   seul dossier qui connaît FishNet
   Editor/      BlockTextureImporter, ContentDataEditors,
                DatabaseWindow, DatabaseTab, BlocksTab, ItemsTab, DatabaseUtil    fenêtre Base de données
-Shaders/       VoxelTerrain, BlockPreview
+Shaders/       VoxelTerrain, VoxelWater, BlockPreview
 Docs/          ARCHITECTURE.md, MODDING.md
 ```
 
@@ -48,6 +49,8 @@ Règle de dépendance : `Voxels`, `Items` (logique) et `Saving` ne dépendent ni
 
 **Fenêtre Base de données** (menu Stardust Falls) : une page par type de contenu (`ContentTab`). Pour une nouvelle page, hériter de `ContentTab` et l'ajouter dans `DatabaseWindow.OnEnable`.
 
+**Eau** : `VoxelWorld.Voxel.liquid` = niveau de 0 à 8 couches (1/8 m, soit 3 pixels de 24 px/m), bit 7 = source. `Liquid` donne les règles (espace libre d'une cellule selon les dalles, faces ouvertes). `LiquidSimulation` ne calcule que les cellules actives (file d'attente, plafond par pas) ; seul l'hôte la lance (`LiquidSimulator`) et envoie les changements (`WorldNetwork`). `WaterMesher` fait un mesh d'eau transparent par chunk, sans collision. Le seau est un objet à état (`ItemStack.state` = couches contenues).
+
 ## 4. Décisions prises
 
 | Sujet | Décision |
@@ -59,6 +62,7 @@ Règle de dépendance : `Voxels`, `Items` (logique) et `Saving` ne dépendent ni
 | Sauvegarde | Format versionné ; la palette de clés rend le fichier indépendant des numéros. |
 | Interface | `OnGUI` provisoire. Remplacer par UI Toolkit en phase finale, la logique ne change pas. |
 | Caméra | Troisième personne par défaut, première personne au choix (touche modifiable). Le choix est gardé. |
+| Eau | Couches de 1/8 m ; surfaces comparées en absolu (une dalle compte comme une marche) ; pas de pression (l'eau ne remonte pas) ; sources pour lacs et océans ; l'hôte simule, les clients reçoivent. |
 | Économie des dalles | Poser coûte 1 objet, casser en rend 1, qu'il s'agisse d'un bloc ou d'une dalle. |
 
 ## 5. Budgets de performance
@@ -77,8 +81,8 @@ Règle de dépendance : `Voxels`, `Items` (logique) et `Saving` ne dépendent ni
 - Reste : objets lâchés au sol ; position du joueur sauvegardée ; vérification des mods communs à la connexion (au-delà de l'empreinte des blocs) ; coffres posés par les joueurs (avec le système de meubles, phase D).
 
 **Phase C : eau**
-- Simulation sur la parcelle : automate cellulaire, cellules actives seulement, 5 à 10 fois par seconde, l'hôte simule et envoie les changements.
-- Lac et cascade hors parcelle : décor (shader et particules), sans simulation.
+- Fait : simulation sur la parcelle (cellules actives, plafond par pas, hôte maître), rendu par couches, seau, nage.
+- Reste : outil d'éditeur pour placer des sources (océan, lac), effet sous l'eau, sons, lac et cascade hors parcelle (décor : shader et particules, sans simulation).
 
 **Phase D : construction et objets**
 - Meubles et décors sur la grille (prefabs qui réservent des cellules).

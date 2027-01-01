@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using FishNet.Connection;
 using FishNet.Object;
 using StardustFalls.Items;
@@ -18,9 +19,12 @@ namespace StardustFalls.Networking
     {
         [SerializeField] private VoxelWorldBehaviour world;
         [SerializeField] private SaveSystem save;
+        [SerializeField] private LiquidSimulator simulator;
         [Tooltip("Distance maximale entre un joueur et une cellule qu'il modifie (la portée du jeu est plus courte).")]
         [SerializeField] private float maxEditDistance = 8f;
         [SerializeField] private int maxEditsPerSecond = 30;
+
+        private const int MaxLiquidPerMessage = 4000; // 7 octets par changement
 
         private struct RateWindow
         {
@@ -45,13 +49,43 @@ namespace StardustFalls.Networking
             return true;
         }
 
+        /// <summary>
+        /// Verse (pour = true) ou reprend une couche d'eau avec le seau de la case choisie.
+        /// Même règle que Request : l'hôte décide, le client suppose que c'est accepté.
+        /// </summary>
+        public bool RequestLiquid(Vector3Int cell, bool pour, PlayerInventory who)
+        {
+            if (!IsSpawned) return false;
+            if (IsServerStarted) return ApplyLiquidOnServer(who, who.Selected, cell, pour);
+
+            LiquidServerRpc(cell.x, cell.y, cell.z, pour, (byte)who.Selected);
+            return true;
+        }
+
+        public override void OnStartServer()
+        {
+            if (simulator == null)
+            {
+                Debug.LogError("WorldNetwork : le champ Simulator est vide, l'eau ne sera pas synchronisée.", this);
+                return;
+            }
+            simulator.StartSimulation();
+            simulator.Changed += SendLiquid;
+        }
+
         public override void OnStartClient()
         {
             // Un client ne doit jamais écrire le monde de l'hôte sur son disque.
             if (!IsServerStarted && save != null) save.ReadOnly = true;
         }
 
-        public override void OnStopServer() => rates.Clear();
+        public override void OnStopServer()
+        {
+            rates.Clear();
+            if (simulator == null) return;
+            simulator.Changed -= SendLiquid;
+            simulator.StopSimulation();
+        }
 
         // Un nouveau joueur reçoit la parcelle complète, avec l'empreinte de nos blocs.
         public override void OnSpawnServer(NetworkConnection connection)
@@ -85,6 +119,72 @@ namespace StardustFalls.Networking
 
             EditObserversRpc(x, y, z, blockId, shape, part);
             return true;
+        }
+
+        // L'eau : le seau doit contenir (ou pouvoir recevoir) une couche, et la cellule l'accepter.
+        private bool ApplyLiquidOnServer(PlayerInventory who, int slot, Vector3Int cell, bool pour)
+        {
+            if (pour)
+            {
+                if (!who.CanPour(slot) || !world.World.TryAddLiquid(cell, 1)) return false;
+                who.OnPoured(slot);
+            }
+            else
+            {
+                if (!who.CanScoop(slot) || !world.World.TryRemoveLiquid(cell)) return false;
+                who.OnScooped(slot);
+            }
+            return true;
+        }
+
+        [ServerRpc(RequireOwnership = false)]
+        private void LiquidServerRpc(int x, int y, int z, bool pour, byte slot, NetworkConnection sender = null)
+        {
+            if (sender == null) return;
+            NetworkObject playerObject = sender.FirstObject;
+            if (playerObject == null || !playerObject.TryGetComponent(out PlayerInventory who)) return;
+            if (!IsAllowed(sender, playerObject, new Vector3Int(x, y, z))) return;
+
+            ApplyLiquidOnServer(who, slot, new Vector3Int(x, y, z), pour);
+        }
+
+        // Envoie aux clients les changements d'eau du dernier pas (position et niveau de chaque cellule).
+        private void SendLiquid(List<LiquidChange> changes)
+        {
+            for (int start = 0; start < changes.Count; start += MaxLiquidPerMessage)
+            {
+                int count = Mathf.Min(MaxLiquidPerMessage, changes.Count - start);
+                using var stream = new MemoryStream(4 + count * 7);
+                using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+                {
+                    writer.Write(count);
+                    for (int i = start; i < start + count; i++)
+                    {
+                        LiquidChange change = changes[i];
+                        writer.Write((ushort)change.Cell.x);
+                        writer.Write((ushort)change.Cell.y);
+                        writer.Write((ushort)change.Cell.z);
+                        writer.Write(change.Liquid);
+                    }
+                }
+                LiquidObserversRpc(stream.ToArray());
+            }
+        }
+
+        [ObserversRpc]
+        private void LiquidObserversRpc(byte[] data)
+        {
+            if (IsServerStarted) return; // l'hôte a déjà l'eau à jour
+
+            using var reader = new BinaryReader(new MemoryStream(data));
+            int count = reader.ReadInt32();
+            if (count < 0 || count > (data.Length - 4) / 7) return; // données invalides
+
+            for (int i = 0; i < count; i++)
+            {
+                var cell = new Vector3Int(reader.ReadUInt16(), reader.ReadUInt16(), reader.ReadUInt16());
+                world.World.SetLiquid(cell, reader.ReadByte());
+            }
         }
 
         [ServerRpc(RequireOwnership = false)]

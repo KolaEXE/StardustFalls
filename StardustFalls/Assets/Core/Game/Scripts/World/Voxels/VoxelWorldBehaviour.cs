@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -13,13 +14,25 @@ namespace StardustFalls.Voxels
         [SerializeField] private int groundHeight = 8;                   // en mètres
         [SerializeField] private BlockDatabase database;
 
+        [Header("Eau")]
+        [SerializeField] private Shader waterShader;
+        [SerializeField] private Color waterColor = new(0.25f, 0.5f, 0.85f, 0.6f);
+        [Tooltip("Crée un bassin d'eau de source dans un monde neuf, pour tester.")]
+        [SerializeField] private bool testLake = true;
+
         public VoxelWorld World { get; private set; }
         public IBlockRegistry Blocks => database;
 
+        /// <summary>Déclenché après un chargement de la parcelle (sauvegarde, backup).</summary>
+        public event Action Reloaded;
+
         private readonly Dictionary<Vector3Int, ChunkView> views = new();
-        private readonly HashSet<Vector3Int> dirty = new(); // chunks à reconstruire
+        private readonly HashSet<Vector3Int> dirty = new();      // chunks dont le terrain est à reconstruire
+        private readonly HashSet<Vector3Int> dirtyWater = new(); // chunks dont l'eau est à reconstruire
         private Material material;
+        private Material waterMaterial;
         private ChunkMesher mesher;
+        private WaterMesher waterMesher;
 
         public event System.Action Rebuilt;
 
@@ -34,25 +47,50 @@ namespace StardustFalls.Voxels
 
             material = database.CreateMaterial();
             mesher = new ChunkMesher(database); // après CreateMaterial : il lit les couches de textures
+            CreateWaterMaterial();
             World = new VoxelWorld(sizeInChunks, database.Contains);
             Generate();
             CreateViews();
             World.CellChanged += OnCellChanged;
+            World.LiquidChanged += OnLiquidChanged;
         }
 
         // Une seule reconstruction par chunk et par frame, même après plusieurs modifications.
         private void LateUpdate()
         {
-            if (dirty.Count == 0) return;
-            foreach (Vector3Int coord in dirty) views[coord].Rebuild(mesher);
-            dirty.Clear();
+            if (dirty.Count > 0)
+            {
+                foreach (Vector3Int coord in dirty) views[coord].Rebuild(mesher);
+                dirty.Clear();
+            }
+            if (dirtyWater.Count > 0)
+            {
+                foreach (Vector3Int coord in dirtyWater) views[coord].RebuildWater(waterMesher);
+                dirtyWater.Clear();
+            }
         }
 
         /// <summary>À appeler après un chargement : SetRaw ne prévient pas les vues.</summary>
         public void RebuildAll()
         {
-            foreach (Vector3Int coord in views.Keys) dirty.Add(coord);
-            Rebuilt?.Invoke();
+            foreach (Vector3Int coord in views.Keys)
+            {
+                dirty.Add(coord);
+                dirtyWater.Add(coord);
+            }
+            Reloaded?.Invoke();
+        }
+
+        private void CreateWaterMaterial()
+        {
+            if (waterShader == null)
+            {
+                Debug.LogWarning("VoxelWorldBehaviour : le champ Water Shader est vide, l'eau ne sera pas affichée.", this);
+                return;
+            }
+            waterMaterial = new Material(waterShader);
+            waterMaterial.SetColor("_BaseColor", waterColor);
+            waterMesher = new WaterMesher();
         }
 
         // Terrain de test : sol plat et un escalier. Sera remplacé par la vraie parcelle.
@@ -88,6 +126,18 @@ namespace StardustFalls.Voxels
                     World.SetRaw(new Vector3Int(x, groundHeight + halves / 2, z),
                                  new Voxel { blockA = stone, shape = CellShape.SplitY });
             }
+
+            if (testLake) CreateTestLake();
+        }
+
+        // Un bassin creusé dans le sol et rempli d'eau de source, comme un petit lac.
+        private void CreateTestLake()
+        {
+            const int x0 = 4, z0 = 4, width = 12, depth = 3;
+            for (int x = x0; x < x0 + width; x++)
+            for (int z = z0; z < z0 + width; z++)
+            for (int y = groundHeight - depth; y < groundHeight; y++)
+                World.SetRaw(new Vector3Int(x, y, z), new Voxel { liquid = Liquid.Make(Liquid.Layers, true) });
         }
 
         private void CreateViews()
@@ -102,32 +152,46 @@ namespace StardustFalls.Voxels
                 go.transform.localPosition = coord * Chunk.Size;
 
                 var view = go.AddComponent<ChunkView>();
-                view.Init(World, coord, material);
+                view.Init(World, coord, material, waterMaterial);
                 view.Rebuild(mesher);
+                view.RebuildWater(waterMesher);
                 views.Add(coord, view);
             }
         }
 
-        // Marque le chunk modifié, et les voisins dont une face touche la cellule.
-        private void OnCellChanged(Vector3Int cell)
+        // Un bloc a changé : le terrain et l'eau du chunk (et des voisins au bord) sont à refaire.
+        private void OnCellChanged(Vector3Int cell) => MarkAround(cell, dirty, dirtyWater);
+
+        // L'eau a changé : seul son mesh est à refaire.
+        private void OnLiquidChanged(Vector3Int cell) => MarkAround(cell, null, dirtyWater);
+
+        private void MarkAround(Vector3Int cell, HashSet<Vector3Int> terrain, HashSet<Vector3Int> water)
         {
-            MarkDirty(cell);
-            MarkDirty(cell + Vector3Int.right); MarkDirty(cell + Vector3Int.left);
-            MarkDirty(cell + Vector3Int.up);    MarkDirty(cell + Vector3Int.down);
-            MarkDirty(cell + new Vector3Int(0, 0, 1));
-            MarkDirty(cell + new Vector3Int(0, 0, -1));
+            Mark(cell, terrain, water);
+            Mark(cell + Vector3Int.right, terrain, water); Mark(cell + Vector3Int.left, terrain, water);
+            Mark(cell + Vector3Int.up, terrain, water);    Mark(cell + Vector3Int.down, terrain, water);
+            Mark(cell + new Vector3Int(0, 0, 1), terrain, water);
+            Mark(cell + new Vector3Int(0, 0, -1), terrain, water);
         }
 
-        private void MarkDirty(Vector3Int cell)
+        private void Mark(Vector3Int cell, HashSet<Vector3Int> terrain, HashSet<Vector3Int> water)
         {
-            if (World.Contains(cell))
-                dirty.Add(new Vector3Int(cell.x / Chunk.Size, cell.y / Chunk.Size, cell.z / Chunk.Size));
+            if (!World.Contains(cell)) return;
+            var chunk = new Vector3Int(cell.x / Chunk.Size, cell.y / Chunk.Size, cell.z / Chunk.Size);
+            terrain?.Add(chunk);
+            water?.Add(chunk);
         }
 
         private void OnDestroy()
         {
-            if (World != null) World.CellChanged -= OnCellChanged;
+            if (World != null)
+            {
+                World.CellChanged -= OnCellChanged;
+                World.LiquidChanged -= OnLiquidChanged;
+            }
             mesher?.Dispose();
+            waterMesher?.Dispose();
+            if (waterMaterial != null) Destroy(waterMaterial);
             if (material != null)
             {
                 Destroy(material.GetTexture("_Blocks"));

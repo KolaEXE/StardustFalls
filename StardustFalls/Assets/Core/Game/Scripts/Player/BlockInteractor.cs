@@ -102,6 +102,15 @@ namespace StardustFalls.Player
 
             if (input.Pressed(GameAction.CycleShape)) mode = (mode + 1) % modes.Length;
 
+            // Avec un seau en main, on verse ou on reprend de l'eau au lieu de poser et casser des blocs.
+            if (inventory.SelectedIsLiquidContainer)
+            {
+                outline.enabled = false;
+                preview.gameObject.SetActive(false);
+                UpdateBucket();
+                return;
+            }
+
             // On ne vise que le terrain : un coffre ou un joueur ne se casse pas.
             Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f));
             bool found = Physics.Raycast(ray, out RaycastHit hit, 20f)
@@ -141,6 +150,42 @@ namespace StardustFalls.Player
             }
             else if (placePressed && canPlace)
                 worldNet.Request(placement, inventory); // l'objet posé est retiré par l'hôte
+        }
+
+        // Clic droit : verse une couche devant la surface visée (au-dessus si la cellule est pleine).
+        // Clic gauche : reprend une couche de l'eau visée. L'eau n'a pas de collision, on suit le rayon dans les données.
+        private void UpdateBucket()
+        {
+            bool pour = input.Pressed(GameAction.PlaceBlock);
+            bool scoop = input.Pressed(GameAction.BreakBlock);
+            if (!pour && !scoop) return;
+
+            Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+            Vector3Int cell;
+
+            if (pour)
+            {
+                if (!Physics.Raycast(ray, out RaycastHit hit, 20f) || !hit.collider.TryGetComponent(out ChunkView _)) return;
+
+                Vector3 point = world.transform.InverseTransformPoint(hit.point);
+                Vector3 normal = world.transform.InverseTransformDirection(hit.normal);
+                cell = Vector3Int.FloorToInt(point + normal * 0.01f);
+
+                Voxel voxel = world.World.Get(cell);
+                if (Liquid.Level(voxel.liquid) >= Liquid.Capacity(voxel)) cell += Vector3Int.up;
+            }
+            else
+            {
+                Vector3 origin = world.transform.InverseTransformPoint(ray.origin);
+                Vector3 direction = world.transform.InverseTransformDirection(ray.direction);
+                if (!world.World.RaycastLiquid(origin, direction, 20f, out cell)) return;
+            }
+
+            // Hors de portée du joueur : rien ne se passe.
+            Vector3 center = world.transform.TransformPoint((Vector3)cell + Vector3.one * 0.5f);
+            if (Vector3.Distance(player.position + Vector3.up, center) > reach + 0.5f) return;
+
+            worldNet.RequestLiquid(cell, pour, inventory);
         }
 
         // Où irait le bloc, et a-t-on le droit de l'y mettre ?

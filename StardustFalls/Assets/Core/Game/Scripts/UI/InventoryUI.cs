@@ -49,7 +49,7 @@ namespace StardustFalls.Items
             if (input.Pressed(GameAction.Inventory))
             {
                 if (open) Close();
-                else if (!pause.IsPaused) Open(null);
+                else if (!pause.IsMenuOpen) Open(null);
             }
             else if (!open && !pause.IsPaused && input.Pressed(GameAction.Interact)) TryOpenStorage();
         }
@@ -221,12 +221,23 @@ namespace StardustFalls.Items
             if (icon != null) GUI.DrawTexture(inner, icon, ScaleMode.ScaleToFit);
             else Fill(inner, item.PlaceholderColor);
 
+            if (item.capacity > 0) DrawFill(rect, stack.state, item.capacity);
+
             if (!showCount || stack.count <= 1) return;
             string text = CountText(stack.count);
             GUI.color = Color.black; // ombre portée pour que le chiffre reste lisible
             GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width - 4f, rect.height - 2f), text, countStyle);
             GUI.color = Color.white;
             GUI.Label(new Rect(rect.x, rect.y, rect.width - 4f, rect.height - 3f), text, countStyle);
+        }
+
+        // Une petite jauge sous l'icône : le contenu d'un seau.
+        private static void DrawFill(Rect rect, int state, int capacity)
+        {
+            var bar = new Rect(rect.x + 6f, rect.yMax - 9f, rect.width - 12f, 4f);
+            Fill(bar, new Color(0f, 0f, 0f, 0.7f));
+            float fraction = Mathf.Clamp01(state / (float)capacity);
+            Fill(new Rect(bar.x, bar.y, bar.width * fraction, bar.height), new Color(0.3f, 0.6f, 1f));
         }
 
         // Les petits nombres sont mis en cache : pas de texte recréé à chaque frame.
@@ -240,7 +251,8 @@ namespace StardustFalls.Items
         {
             if (!hovering || !playerInventory.Database.TryGet(hoverStack.itemId, out ItemData item)) return;
 
-            var content = new GUIContent(item.displayName);
+            string label = item.capacity > 0 ? $"{item.displayName} ({hoverStack.state}/{item.capacity})" : item.displayName;
+            var content = new GUIContent(label);
             Vector2 size = titleStyle.CalcSize(content);
             Vector2 m = Event.current.mousePosition;
             var rect = new Rect(m.x + 16f, m.y + 16f, size.x + 14f, size.y + 6f);

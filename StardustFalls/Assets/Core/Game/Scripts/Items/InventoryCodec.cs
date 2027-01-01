@@ -18,6 +18,7 @@ namespace StardustFalls.Items
                 inventory.Write(writer);
                 writer.Write(held.IsEmpty ? string.Empty : database.KeyOf(held.itemId) ?? string.Empty);
                 writer.Write(held.IsEmpty ? 0 : held.count);
+                writer.Write(held.IsEmpty ? (ushort)0 : held.state);
             }
             return stream.ToArray();
         }
@@ -30,7 +31,11 @@ namespace StardustFalls.Items
 
             ushort id = database.IdOf(reader.ReadString());
             int count = reader.ReadInt32();
-            return id != 0 && count > 0 ? new ItemStack(id, Mathf.Min(count, database.MaxStack(id))) : default;
+
+            // Les anciennes données n'ont pas d'état : on le lit seulement s'il est là.
+            bool hasState = reader.BaseStream.Position < reader.BaseStream.Length;
+            ushort state = hasState ? reader.ReadUInt16() : (ushort)0;
+            return id != 0 && count > 0 ? new ItemStack(id, Mathf.Min(count, database.MaxStack(id)), state) : default;
         }
     }
 }

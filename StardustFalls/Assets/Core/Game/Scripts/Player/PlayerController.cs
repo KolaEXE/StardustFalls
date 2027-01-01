@@ -1,4 +1,5 @@
 using StardustFalls.Controls;
+using StardustFalls.Voxels;
 using UnityEngine;
 
 namespace StardustFalls.Player
@@ -18,10 +19,17 @@ namespace StardustFalls.Player
         [SerializeField] private float jumpHeight = 1.15f;
         [SerializeField] private float gravity = -22f;
 
+        [Header("Eau")]
+        [SerializeField] private float swimDepth = 0.6f;        // profondeur à partir de laquelle on nage
+        [SerializeField] private float swimSpeedFactor = 0.55f; // la marche est freinée dans l'eau
+        [SerializeField] private float swimUpSpeed = 3f;
+        [SerializeField] private float sinkSpeed = 1f;
+
         private CharacterController controller;
         private Transform cameraTransform;
         private PauseMenu pause;
         private InputService input;
+        private VoxelWorldBehaviour world;
         private Vector3 spawn;
         private float verticalSpeed;
 
@@ -29,11 +37,12 @@ namespace StardustFalls.Player
         public bool FaceCamera { get; set; }
 
         /// <summary>Branche le joueur sur la scène. Tant que ce n'est pas fait, il ne bouge pas.</summary>
-        public void Bind(Transform cam, PauseMenu pauseMenu, InputService inputService)
+        public void Bind(Transform cam, PauseMenu pauseMenu, InputService inputService, VoxelWorldBehaviour voxelWorld)
         {
             cameraTransform = cam;
             pause = pauseMenu;
             input = inputService;
+            world = voxelWorld;
         }
 
         private void Awake()
@@ -70,14 +79,32 @@ namespace StardustFalls.Player
                 transform.rotation = Quaternion.Slerp(transform.rotation,
                     Quaternion.LookRotation(move), 15f * Time.deltaTime);
 
-            if (controller.isGrounded)
-            {
-                verticalSpeed = -2f; // petit appui vers le sol pour rester collé
-                if (jump) verticalSpeed = Mathf.Sqrt(-2f * gravity * jumpHeight);
-            }
-            verticalSpeed += gravity * Time.deltaTime;
+            // Dans l'eau on nage : la touche de saut fait remonter, sinon on coule doucement
+            // (ou on remonte si la tête est sous l'eau).
+            float depth = world != null && world.World != null
+                ? world.World.WaterDepthAt(world.transform.InverseTransformPoint(transform.position))
+                : 0f;
+            bool swimming = depth > swimDepth;
 
-            Vector3 velocity = move * (sprint ? sprintSpeed : walkSpeed);
+            if (swimming)
+            {
+                bool up = !blocked && input.Held(GameAction.Jump);
+                float target = up ? swimUpSpeed : (depth > 1.5f ? 0.8f : -sinkSpeed);
+                verticalSpeed = Mathf.MoveTowards(verticalSpeed, target, 14f * Time.deltaTime);
+            }
+            else
+            {
+                if (controller.isGrounded)
+                {
+                    verticalSpeed = -2f; // petit appui vers le sol pour rester collé
+                    if (jump) verticalSpeed = Mathf.Sqrt(-2f * gravity * jumpHeight);
+                }
+                verticalSpeed += gravity * Time.deltaTime;
+            }
+
+            float speed = sprint ? sprintSpeed : walkSpeed;
+            if (swimming) speed *= swimSpeedFactor;
+            Vector3 velocity = move * speed;
             velocity.y = verticalSpeed;
 
             // La montée automatique est coupée sous un plafond bas : sinon le joueur,

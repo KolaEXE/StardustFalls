@@ -10,11 +10,12 @@ namespace StardustFalls.Voxels
         private static readonly ProfilerMarker ColliderMarker = new("Voxels.Collider");
 
         private Mesh mesh;
+        private Mesh waterMesh;
         private MeshCollider meshCollider;
         private VoxelWorld world;
         private Vector3Int coord;
 
-        public void Init(VoxelWorld voxelWorld, Vector3Int chunkCoord, Material material)
+        public void Init(VoxelWorld voxelWorld, Vector3Int chunkCoord, Material material, Material waterMaterial)
         {
             world = voxelWorld;
             coord = chunkCoord;
@@ -27,6 +28,24 @@ namespace StardustFalls.Voxels
             meshCollider = GetComponent<MeshCollider>();
             meshCollider.cookingOptions = MeshColliderCookingOptions.UseFastMidphase
                                           | MeshColliderCookingOptions.WeldColocatedVertices;
+
+            // L'eau a son propre mesh, transparent, sans collision : on la traverse.
+            if (waterMaterial == null) return;
+            var waterObject = new GameObject("Water");
+            waterObject.transform.SetParent(transform, false);
+            waterMesh = new Mesh { name = $"Water {coord}" };
+            waterMesh.MarkDynamic();
+            waterObject.AddComponent<MeshFilter>().sharedMesh = waterMesh;
+            var waterRenderer = waterObject.AddComponent<MeshRenderer>();
+            waterRenderer.sharedMaterial = waterMaterial;
+            waterRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            waterRenderer.receiveShadows = false;
+        }
+
+        /// <summary>Reconstruit seulement le mesh de l'eau.</summary>
+        public void RebuildWater(WaterMesher mesher)
+        {
+            if (waterMesh != null) mesher.Build(world, coord, waterMesh);
         }
 
         /// <summary>Reconstruit le mesh depuis les données, puis la collision.</summary>
@@ -39,6 +58,10 @@ namespace StardustFalls.Voxels
             if (mesh.vertexCount > 0) meshCollider.sharedMesh = mesh;
         }
 
-        private void OnDestroy() => Destroy(mesh);
+        private void OnDestroy()
+        {
+            Destroy(mesh);
+            if (waterMesh != null) Destroy(waterMesh);
+        }
     }
 }
